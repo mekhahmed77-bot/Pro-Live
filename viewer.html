@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SportCam Live Viewer — شاشة البث للجمهور</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #020617;
+      color: #f8fafc;
+      font-family: Inter, Segoe UI, Tahoma, sans-serif;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #stream-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+    #waiting {
+      text-align: center;
+      padding: 1.5rem;
+      background: #001F5B;
+      border: 2px solid #1356C9;
+      border-radius: 24px 6px 24px 6px;
+      max-width: 460px;
+      width: 92%;
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ef4444;
+      margin-left: 8px;
+      animation: blink 1.2s infinite;
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+    h1 { font-size: 1.15rem; margin-bottom: 0.5rem; }
+    p { font-size: 0.8rem; color: #cbd5e1; line-height: 1.5; margin-bottom: 0.9rem; }
+    .box {
+      background: rgba(2, 6, 23, 0.55);
+      border-radius: 14px;
+      padding: 12px;
+      text-align: right;
+      margin-bottom: 10px;
+    }
+    .p2p-box { border: 1px solid rgba(16, 185, 129, 0.45); }
+    .fb-box { border: 1px solid rgba(245, 158, 11, 0.35); margin-bottom: 0; }
+    .box-title { font-size: 12px; font-weight: 800; margin-bottom: 8px; }
+    .p2p-title { color: #34d399; }
+    .fb-title { color: #fbbf24; }
+    input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #fff;
+      font-size: 12px;
+      margin-bottom: 8px;
+      direction: ltr;
+    }
+    .row { display: flex; gap: 8px; }
+    .btn {
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-p2p { background: #10b981; color: #020617; }
+    .btn-fb { background: #f59e0b; color: #020617; }
+    .msg { font-size: 11px; color: #93c5fd; margin-top: 6px; min-height: 15px; }
+    #fs-btn {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      background: rgba(0, 31, 91, 0.75);
+      color: #fff;
+      border: 1px solid rgba(147, 197, 253, 0.35);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      opacity: 0.5;
+      transition: opacity 0.2s;
+    }
+    #fs-btn:hover { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="waiting">
+    <h1><span class="dot"></span>شاشة البث للجمهور — SportCam</h1>
+    <p>يعمل البث تلقائياً على نفس المتصفح، أو اتصل فوراً من أي جهاز آخر <strong>بدون حساب أو تحقق</strong>:</p>
+
+    <div class="box p2p-box">
+      <div class="box-title p2p-title">📡 اتصال مباشر فوري (بدون حساب)</div>
+      <div class="row">
+        <input id="p2p-room" type="text" value="match1" placeholder="كود الغرفة (مثال: match1)" style="margin-bottom:0;text-align:center" />
+        <button class="btn btn-p2p" onclick="startP2PWatch()">اتصال</button>
+      </div>
+      <div id="p2p-msg" class="msg"></div>
+    </div>
+
+    <div class="box fb-box">
+      <div class="box-title fb-title">🔥 أو عبر Firebase (اختياري)</div>
+      <input id="fb-url" type="url" placeholder="https://your-project-default-rtdb.firebaseio.com" />
+      <div class="row">
+        <input id="fb-room" type="text" value="match1" placeholder="كود الغرفة" style="margin-bottom:0" />
+        <button class="btn btn-fb" onclick="startFirebaseWatch()">اتصال</button>
+      </div>
+      <div id="fb-msg" class="msg"></div>
+    </div>
+  </div>
+  <img id="stream-img" alt="SportCam Live Broadcast" />
+  <button id="fs-btn" onclick="toggleFS()">⛶ ملء الشاشة</button>
+
+  <script>
+    const img = document.getElementById('stream-img');
+    const waiting = document.getElementById('waiting');
+    let fbTimer = null;
+    let lastTs = 0;
+    let p2pPeer = null;
+
+    function onFrame(frameUrl) {
+      if (!frameUrl) return;
+      img.src = frameUrl;
+      if (img.style.display !== 'block') {
+        img.style.display = 'block';
+        waiting.style.display = 'none';
+      }
+    }
+
+    try {
+      const bc = new BroadcastChannel('sportcam_live_sync');
+      bc.onmessage = (e) => {
+        if (e.data && e.data.frame) onFrame(e.data.frame);
+      };
+    } catch (err) {}
+
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.frame) onFrame(e.data.frame);
+    });
+
+    function startP2PWatch() {
+      const room = (document.getElementById('p2p-room').value.trim() || 'match1').replace(/[^a-zA-Z0-9_-]/g, '');
+      const msg = document.getElementById('p2p-msg');
+      if (typeof Peer === 'undefined') {
+        msg.textContent = 'تعذر تحميل خدمة الاتصال — تحقق من الإنترنت';
+        return;
+      }
+      if (p2pPeer) { try { p2pPeer.destroy(); } catch (e) {} }
+      msg.textContent = 'جاري الاتصال بالاستوديو...';
+      const peer = new Peer();
+      p2pPeer = peer;
+      peer.on('open', () => {
+        const conn = peer.connect('sportcam-studio-' + room);
+        conn.on('open', () => {
+          msg.textContent = 'متصل! بانتظار أول إطار...';
+        });
+        conn.on('data', data => {
+          if (data && data.frame) onFrame(data.frame);
+        });
+        conn.on('error', () => {
+          msg.textContent = 'تأكد من تشغيل البث في الاستوديو بنفس الكود';
+        });
+      });
+      peer.on('error', () => {
+        msg.textContent = 'لم يتم العثور على البث بهذا الكود حالياً';
+      });
+    }
+
+    function startFirebaseWatch() {
+      const url = document.getElementById('fb-url').value.trim().replace(/\/+$/, '');
+      const room = encodeURIComponent(document.getElementById('fb-room').value.trim() || 'match1');
+      const msg = document.getElementById('fb-msg');
+      if (!url || !url.startsWith('https://')) {
+        msg.textContent = 'أدخل رابط Firebase RTDB صحيحاً يبدأ بـ https://';
+        return;
+      }
+      try {
+        localStorage.setItem('sportcam_fb_url', url);
+        localStorage.setItem('sportcam_fb_room', room);
+      } catch (e) {}
+      msg.textContent = 'جاري الاتصال بغرفة البث...';
+      if (fbTimer) clearInterval(fbTimer);
+      fbTimer = setInterval(async () => {
+        try {
+          const res = await fetch(`${url}/sportcam/${room}.json`);
+          if (!res.ok) { msg.textContent = 'تعذر القراءة من Firebase — تحقق من القواعد'; return; }
+          const data = await res.json();
+          if (data && data.frame && data.ts !== lastTs) {
+            lastTs = data.ts;
+            onFrame(data.frame);
+          }
+        } catch (e) {
+          msg.textContent = 'في انتظار اتصال الإنترنت أو البث...';
+        }
+      }, 250);
+    }
+
+    function toggleFS() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    window.addEventListener('load', () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const db = params.get('db') || localStorage.getItem('sportcam_fb_url') || '';
+        const room = params.get('room') || localStorage.getItem('sportcam_fb_room') || 'match1';
+        if (db) document.getElementById('fb-url').value = db;
+        if (room) {
+          document.getElementById('fb-room').value = room;
+          document.getElementById('p2p-room').value = room;
+        }
+        if (params.get('db')) startFirebaseWatch();
+      } catch (e) {}
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,2346 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SportCam TV Director + VAR — استوديو البث والتصوير الاحترافي</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Segoe UI', 'Tahoma', 'Arial', 'sans-serif'],
+          },
+          colors: {
+            studio: {
+              950: '#060911',
+              900: '#0C1220',
+              800: '#141D30',
+              700: '#1E2A45',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @keyframes pulse-rec {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+    .rec-dot { animation: pulse-rec 1.1s infinite; }
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    .director-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 60 !important;
+      border-radius: 0 !important;
+      border: none !important;
+      aspect-ratio: auto !important;
+      height: 100dvh !important;
+      width: 100vw !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-studio-950 dark:text-slate-100 font-sans min-h-screen flex flex-col">
+
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-40 bg-white/95 dark:bg-studio-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-2.5 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-[#001F5B] to-[#1356C9] flex items-center justify-center text-white shadow-lg shadow-blue-600/25">
+          <i data-lucide="tv" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-black text-sm sm:text-lg tracking-tight">SportCam</span>
+            <span class="px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black rounded-md bg-amber-500 text-slate-950">TV + VAR</span>
+          </div>
+          <p class="hidden md:block text-[10px] text-slate-500 dark:text-slate-400">استوديو إخراج تلفزيوني • تصوير أندرويد • نظام الفار الكامل</p>
+        </div>
+      </div>
+
+      <!-- Source & Record Controls -->
+      <div class="flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
+        <select id="sport-select" class="px-2 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-slate-700 focus:outline-none">
+          <option value="football">⚽ قدم</option>
+          <option value="basketball">🏀 سلة</option>
+          <option value="volleyball">🏐 طائرة</option>
+          <option value="handball">🤾 يد</option>
+          <option value="tennis">🎾 تنس</option>
+        </select>
+
+        <button id="btn-cam" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#1356C9] hover:bg-blue-500 text-white flex items-center gap-1 shrink-0 transition-colors">
+          <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">كاميرا حية</span>
+        </button>
+
+        <button id="btn-flip-cam" title="تبديل الكاميرا الأمامية/الخلفية" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-studio-800 hover:bg-slate-300 dark:hover:bg-studio-700 flex items-center gap-1 shrink-0">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+        </button>
+
+        <button id="btn-torch" title="فلاش الكاميرا (أندرويد)" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-studio-800 hover:bg-slate-300 dark:hover:bg-studio-700 flex items-center gap-1 shrink-0">
+          <i data-lucide="flashlight" class="w-3.5 h-3.5"></i>
+        </button>
+
+        <button id="btn-mic" title="تفعيل/كتم الميكروفون للتسجيل" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-500 border border-emerald-500/30 flex items-center gap-1 shrink-0">
+          <i data-lucide="mic" class="w-3.5 h-3.5"></i>
+        </button>
+
+        <label class="cursor-pointer p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-studio-800 hover:bg-slate-300 dark:hover:bg-studio-700 flex items-center gap-1 shrink-0">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          <input id="video-upload" type="file" accept="video/*" class="hidden" />
+        </label>
+
+        <button id="btn-record" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-500 text-white flex items-center gap-1.5 shrink-0 transition-colors">
+          <span id="rec-indicator" class="w-2 h-2 rounded-full bg-white"></span>
+          <span id="rec-label">تسجيل</span>
+        </button>
+
+        <button id="btn-ext-viewer" onclick="openExternalViewer()" title="فتح شاشة البث المنفصلة للجمهور" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-[#001F5B] hover:bg-[#1356C9] text-white flex items-center gap-1 shrink-0 transition-colors border border-blue-400/30">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">شاشة البث</span>
+        </button>
+
+        <button id="theme-btn" class="p-1.5 rounded-xl bg-slate-100 dark:bg-studio-800 hover:bg-slate-200 dark:hover:bg-studio-700 shrink-0">
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Camera & Mic Permission Banner -->
+  <div id="perm-banner" class="hidden bg-[#001F5B] text-white border-b border-blue-500/40 px-4 py-2">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 font-bold">
+        <span>📷🎙️</span>
+        <span>يطلب التطبيق إذن استخدام الكاميرا والميكروفون للتصوير وتسجيل الصوت مباشرة.</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="requestCameraAndMic(false)" class="px-3 py-1 rounded-lg bg-[#1356C9] hover:bg-blue-500 text-white font-black">منح الإذن الآن</button>
+        <button onclick="document.getElementById('perm-banner').classList.add('hidden')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-2.5 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- LEFT / MAIN: Broadcast Stage + Android Zoom/Fullscreen + Quick TV Deck -->
+    <div class="lg:col-span-8 space-y-3.5">
+
+      <!-- Broadcast Stage -->
+      <div id="stage-wrapper" class="relative rounded-2xl overflow-hidden bg-black border border-slate-300 dark:border-slate-800 shadow-2xl aspect-video">
+        <canvas id="broadcast-canvas" width="1280" height="720" class="w-full h-full object-contain block"></canvas>
+        <video id="hidden-video" playsinline webkit-playsinline muted class="fixed top-0 left-0 w-px h-px opacity-0 pointer-events-none -z-10"></video>
+
+        <!-- Top-right (below live bug) Source, Rec Pill & Fullscreen Toggle -->
+        <div class="absolute top-14 right-3 flex items-center gap-2">
+          <button id="btn-fullscreen" onclick="toggleDirectorFullscreen()" class="px-2.5 py-1 rounded-lg bg-black/70 hover:bg-[#1356C9] backdrop-blur text-white text-[11px] font-bold flex items-center gap-1 border border-white/15 transition-colors">
+            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">وضع التصوير الكامل</span>
+          </button>
+          <span id="source-badge" class="pointer-events-none px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur text-white text-[11px] font-bold flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span>محاكاة الملعب</span>
+          </span>
+          <span id="rec-timer-badge" class="pointer-events-none hidden px-2.5 py-1 rounded-lg bg-red-600/90 text-white text-[11px] font-black items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-white rec-dot"></span>
+            <span id="rec-timer">00:00</span>
+          </span>
+        </div>
+
+        <!-- Floating Director HUD (Visible in Fullscreen) -->
+        <div id="fullscreen-hud" class="hidden absolute bottom-14 inset-x-3 flex-wrap items-center justify-center gap-2 bg-black/65 backdrop-blur-md p-2 rounded-2xl border border-white/15">
+          <button onclick="adjustScore('home', 1)" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-white text-xs font-black">+1 مستضيف</button>
+          <button onclick="adjustScore('away', 1)" class="px-3 py-1.5 rounded-xl bg-[#1356C9] text-white text-xs font-black">+1 ضيف</button>
+          <button onclick="triggerGoalBanner('home')" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-black">⚽ هدف!</button>
+          <button onclick="toggleVarCheckBanner()" class="px-3 py-1.5 rounded-xl bg-[#001F5B] text-amber-400 border border-amber-500/40 text-xs font-black">⚖️ VAR</button>
+          <button onclick="toggleScoreboardVisible()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-black">👁️ السكوربورد</button>
+          <button onclick="triggerInstantReplay(8)" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-black">⏪ إعادة</button>
+          <button onclick="document.getElementById('btn-record').click()" class="px-3 py-1.5 rounded-xl bg-red-600 text-white text-xs font-black">⏺ تسجيل</button>
+        </div>
+
+        <!-- Bottom-right Quick Highlight & Zoom Controls on Stage (leaves bottom-left free for VAR decisions!) -->
+        <div class="absolute bottom-3 right-3 flex items-center gap-2">
+          <button onclick="saveHighlight(10)" class="px-2.5 py-1.5 rounded-lg bg-black/70 hover:bg-[#1356C9] backdrop-blur text-white text-[11px] font-bold flex items-center gap-1 transition-colors border border-white/15">
+            <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
+            <span>لقطة 10ث</span>
+          </button>
+          <button onclick="triggerInstantReplay(8)" class="px-2.5 py-1.5 rounded-lg bg-black/70 hover:bg-[#1356C9] backdrop-blur text-white text-[11px] font-bold flex items-center gap-1 transition-colors border border-white/15">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>إعادة فورية</span>
+          </button>
+          <div class="flex items-center gap-1.5 bg-black/70 backdrop-blur px-2.5 py-1 rounded-lg border border-white/15 text-white text-[11px] font-bold">
+            <i data-lucide="zoom-in" class="w-3.5 h-3.5 text-blue-400"></i>
+            <input id="cam-zoom" type="range" min="1" max="4" step="0.1" value="1" class="w-16 sm:w-24 accent-blue-500 cursor-pointer" />
+            <span id="cam-zoom-label" class="font-mono w-7 text-center" dir="ltr">1.0x</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Score, Visibility Animations & TV Director Deck -->
+      <div class="bg-white dark:bg-studio-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 space-y-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+          <!-- Home Controls -->
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-studio-800/80 p-3 rounded-xl border border-slate-200 dark:border-slate-700/60">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span id="ctrl-home-dot" class="w-3 h-3 rounded-full shrink-0" style="background:#10B981"></span>
+                <span id="ctrl-home-name" class="font-extrabold text-sm truncate">مولودية الجزائر</span>
+              </div>
+              <div class="flex items-center gap-1.5 mt-1">
+                <button onclick="triggerGoalBanner('home')" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-500 text-[10px] font-black hover:bg-emerald-500/25">⚽ هدف</button>
+                <button onclick="addRedCard('home')" class="px-2 py-0.5 rounded bg-red-500/15 text-red-500 text-[10px] font-black hover:bg-red-500/25">🟥 طرد</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5" dir="ltr">
+              <button onclick="adjustScore('home', -1)" class="w-8 h-8 rounded-lg bg-slate-200 dark:bg-studio-700 hover:bg-red-500 hover:text-white font-black text-base transition-colors">-</button>
+              <span id="ctrl-home-score" class="w-8 text-center font-black text-xl">1</span>
+              <button onclick="adjustScore('home', 1)" class="w-8 h-8 rounded-lg bg-[#1356C9] hover:bg-blue-500 text-white font-black text-base transition-colors">+</button>
+            </div>
+          </div>
+
+          <!-- Internal Match Timer (kept in deck for event timestamps, hidden from scoreboard) -->
+          <div class="flex flex-col items-center justify-center bg-slate-50 dark:bg-studio-800/80 p-3 rounded-xl border border-slate-200 dark:border-slate-700/60 gap-2">
+            <div class="flex items-center gap-2">
+              <span id="ctrl-period" class="px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-400 text-xs font-extrabold">الشوط 1</span>
+              <span id="ctrl-clock" class="font-mono font-black text-xl tracking-wider" dir="ltr">30:45</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-clock-toggle" class="px-3 py-1 rounded-lg bg-[#1356C9] hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                <span>تشغيل</span>
+              </button>
+              <button onclick="nextPeriod()" class="px-2 py-1 rounded-lg bg-slate-200 dark:bg-studio-700 hover:bg-slate-300 dark:hover:bg-studio-600 text-xs font-bold">الشوط</button>
+              <button onclick="resetClock()" title="تصفير الوقت" class="p-1.5 rounded-lg bg-slate-200 dark:bg-studio-700 hover:text-red-500">
+                <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Away Controls -->
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-studio-800/80 p-3 rounded-xl border border-slate-200 dark:border-slate-700/60">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span id="ctrl-away-dot" class="w-3 h-3 rounded-full shrink-0" style="background:#EF4444"></span>
+                <span id="ctrl-away-name" class="font-extrabold text-sm truncate">شباب بلوزداد</span>
+              </div>
+              <div class="flex items-center gap-1.5 mt-1">
+                <button onclick="triggerGoalBanner('away')" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-500 text-[10px] font-black hover:bg-emerald-500/25">⚽ هدف</button>
+                <button onclick="addRedCard('away')" class="px-2 py-0.5 rounded bg-red-500/15 text-red-500 text-[10px] font-black hover:bg-red-500/25">🟥 طرد</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5" dir="ltr">
+              <button onclick="adjustScore('away', -1)" class="w-8 h-8 rounded-lg bg-slate-200 dark:bg-studio-700 hover:bg-red-500 hover:text-white font-black text-base transition-colors">-</button>
+              <span id="ctrl-away-score" class="w-8 text-center font-black text-xl">1</span>
+              <button onclick="adjustScore('away', 1)" class="w-8 h-8 rounded-lg bg-[#1356C9] hover:bg-blue-500 text-white font-black text-base transition-colors">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- VAR & Animated Show/Hide All Strip -->
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="openVarRoom()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-lg shadow-amber-500/20 transition-all">
+              <i data-lucide="monitor-play" class="w-4 h-4"></i>
+              <span>غرفة الفار (VAR Room)</span>
+            </button>
+            <button onclick="toggleVarCheckBanner()" id="btn-var-check" class="px-3 py-2 rounded-xl bg-[#001F5B] hover:bg-[#0c2d70] text-amber-400 border border-amber-500/40 text-xs font-bold flex items-center gap-1.5 transition-all">
+              <i data-lucide="tv" class="w-4 h-4"></i>
+              <span>فحص الفار</span>
+            </button>
+            <button onclick="toggleVarSplitScreen()" id="btn-var-split" class="px-3 py-2 rounded-xl bg-[#1356C9]/20 hover:bg-[#1356C9]/40 text-blue-300 border border-blue-500/40 text-xs font-bold flex items-center gap-1.5 transition-all">
+              <span>📺</span>
+              <span>شاشة التحقق المقسمة</span>
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="toggleScoreboardVisible()" id="btn-toggle-sb" class="px-2.5 py-2 rounded-xl bg-[#1356C9] text-white text-xs font-bold">👁️ السكوربورد</button>
+            <button onclick="toggleStatsOverlay()" id="btn-stats-overlay" class="px-2.5 py-2 rounded-xl bg-slate-200 dark:bg-studio-800 text-xs font-bold">📊 إحصائيات</button>
+            <button onclick="toggleWeatherOverlay()" id="btn-weather-overlay" class="px-2.5 py-2 rounded-xl bg-slate-200 dark:bg-studio-800 text-xs font-bold">🌤️ الطقس</button>
+            <button onclick="toggleRankOverlay()" id="btn-rank-overlay" class="px-2.5 py-2 rounded-xl bg-slate-200 dark:bg-studio-800 text-xs font-bold">🏆 الترتيب</button>
+            <button onclick="toggleTicker()" id="btn-ticker" class="px-2.5 py-2 rounded-xl bg-slate-200 dark:bg-studio-800 text-xs font-bold">📰 شريط أخبار</button>
+            <button onclick="toggleBreakScreen()" id="btn-break" class="px-2.5 py-2 rounded-xl bg-slate-200 dark:bg-studio-800 text-xs font-bold">⏸ استراحة</button>
+            <button onclick="toggleAllGraphics()" id="btn-clean-feed" class="px-2.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black">✨ إخفاء/إظهار الكل</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT SIDEBAR -->
+    <div class="lg:col-span-4 bg-white dark:bg-studio-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col overflow-hidden">
+      <div class="grid grid-cols-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-studio-800/60 text-[11px] sm:text-xs font-bold">
+        <button data-stab="var" class="side-tab py-3 border-b-2 transition-colors flex items-center justify-center gap-1">
+          <span>⚖️</span><span>الفار</span>
+        </button>
+        <button data-stab="tv" class="side-tab py-3 border-b-2 transition-colors flex items-center justify-center gap-1">
+          <span>📺</span><span>الإخراج</span>
+        </button>
+        <button data-stab="setup" class="side-tab py-3 border-b-2 transition-colors flex items-center justify-center gap-1">
+          <span>🎨</span><span>اللوحة</span>
+        </button>
+        <button data-stab="clips" class="side-tab py-3 border-b-2 transition-colors flex items-center justify-center gap-1">
+          <span>🎬</span><span>اللقطات</span>
+          <span id="clips-count" class="px-1.5 py-0.2 rounded-full bg-blue-500/20 text-blue-400 text-[10px]">0</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: VAR FULL PANEL -->
+      <div id="stab-var" class="p-4 space-y-4 overflow-y-auto flex-1">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">سبب مراجعة الفار (VAR Check)</label>
+          <select id="var-reason" class="w-full px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-slate-700">
+            <option value="فحص هدف محتمل (تسلل / خطأ)">⚽ فحص هدف محتمل (تسلل / خطأ)</option>
+            <option value="فحص ركلة جزاء محتملة">🎯 فحص ركلة جزاء محتملة</option>
+            <option value="فحص بطاقة حمراء مباشرة">🟥 فحص بطاقة حمراء مباشرة</option>
+            <option value="فحص لمسة يد داخل المنطقة">✋ فحص لمسة يد داخل المنطقة</option>
+            <option value="التحقق من هوية اللاعب">🪪 التحقق من هوية اللاعب</option>
+          </select>
+        </div>
+
+        <div>
+          <p class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-2">إصدار قرار الفار الرسمي (أسفل اليسار بالانيميشن):</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="issueVarDecision('هدف صحيح', '#10B981', '✅')" class="p-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-black text-center transition-colors">
+              ✅ هدف صحيح
+            </button>
+            <button onclick="issueVarDecision('إلغاء الهدف - تسلل', '#EF4444', '🚩')" class="p-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-black text-center transition-colors">
+              🚩 إلغاء - تسلل
+            </button>
+            <button onclick="issueVarDecision('ركلة جزاء', '#F59E0B', '🎯')" class="p-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-black text-center transition-colors">
+              🎯 ركلة جزاء
+            </button>
+            <button onclick="issueVarDecision('لا توجد مخالفة', '#1356C9', '❌')" class="p-2.5 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 border border-blue-500/30 text-blue-600 dark:text-blue-400 text-xs font-black text-center transition-colors">
+              ❌ لا توجد مخالفة
+            </button>
+            <button onclick="issueVarDecision('بطاقة حمراء', '#DC2626', '🟥')" class="p-2.5 rounded-xl bg-red-600/15 hover:bg-red-600/25 border border-red-600/30 text-red-500 text-xs font-black text-center transition-colors">
+              🟥 بطاقة حمراء
+            </button>
+            <button onclick="issueVarDecision('بطاقة صفراء', '#EAB308', '🟨')" class="p-2.5 rounded-xl bg-yellow-500/15 hover:bg-yellow-500/25 border border-yellow-500/30 text-yellow-500 text-xs font-black text-center transition-colors">
+              🟨 بطاقة صفراء
+            </button>
+          </div>
+          <button onclick="hideVarDecision()" class="mt-2 w-full py-1.5 rounded-xl bg-slate-200 dark:bg-studio-800 hover:bg-slate-300 dark:hover:bg-studio-700 text-xs font-bold">إخفاء قرار الفار بالانيميشن</button>
+        </div>
+
+        <div class="pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">سجل قرارات الفار</span>
+            <button onclick="clearVarLog()" class="text-[11px] text-red-500 hover:underline">مسح</button>
+          </div>
+          <div id="var-log-list" class="space-y-2 max-h-52 overflow-y-auto">
+            <p class="text-xs text-slate-500 text-center py-4">لم يتم تسجيل قرارات فار بعد.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: TV DIRECTOR GRAPHICS -->
+      <div id="stab-tv" class="hidden p-4 space-y-4 overflow-y-auto flex-1 text-xs">
+        <div class="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-studio-800/70 border border-slate-200 dark:border-slate-700">
+          <p class="font-black text-blue-400">🎬 رسوميات التلفاز الفورية (بالانيميشن)</p>
+          <input id="tv-player-name" type="text" placeholder="اسم اللاعب (مثال: يوسف بلايلي)" class="w-full px-2.5 py-2 rounded-lg bg-white dark:bg-studio-900 border border-slate-200 dark:border-slate-700 font-bold" />
+          <div class="grid grid-cols-2 gap-1.5">
+            <button onclick="triggerGoalBanner('home')" class="py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black">⚽ هدف مستضيف</button>
+            <button onclick="triggerGoalBanner('away')" class="py-2 rounded-lg bg-[#1356C9] hover:bg-blue-500 text-white font-black">⚽ هدف ضيف</button>
+            <button onclick="triggerCardGraphic('yellow')" class="py-2 rounded-lg bg-yellow-500/20 text-yellow-500 border border-yellow-500/30 font-black">🟨 بطاقة صفراء</button>
+            <button onclick="triggerCardGraphic('red')" class="py-2 rounded-lg bg-red-500/20 text-red-500 border border-red-500/30 font-black">🟥 بطاقة حمراء</button>
+          </div>
+          <div class="pt-1 border-t border-slate-200 dark:border-slate-700 space-y-1.5">
+            <div class="grid grid-cols-2 gap-1.5">
+              <input id="tv-sub-in" type="text" placeholder="دخول (+)" class="px-2 py-1.5 rounded-lg bg-white dark:bg-studio-900 border border-slate-200 dark:border-slate-700" />
+              <input id="tv-sub-out" type="text" placeholder="خروج (-)" class="px-2 py-1.5 rounded-lg bg-white dark:bg-studio-900 border border-slate-200 dark:border-slate-700" />
+            </div>
+            <button onclick="triggerSubGraphic()" class="w-full py-1.5 rounded-lg bg-slate-800 dark:bg-studio-700 hover:bg-slate-700 text-white font-bold">🔄 إظهار شريط التبديل</button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block font-bold text-slate-500 dark:text-slate-400">نص الشريط الإخباري أسفل الشاشة</label>
+          <input id="inp-ticker-text" type="text" value="عاجل • بث مباشر وحصري بجودة عالية عبر SportCam TV • متابعة لحظية بتقنية الفار VAR" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-slate-700 font-bold" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-500 dark:text-slate-400 mb-1">اسم القناة / الشعار</label>
+            <input id="inp-channel-name" type="text" value="SportCam TV HD" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-slate-700 font-bold" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-500 dark:text-slate-400 mb-1">الاستحواذ % (مستضيف)</label>
+            <input id="inp-poss" type="range" min="20" max="80" value="54" class="w-full accent-blue-500 mt-2" />
+          </div>
+        </div>
+
+        <!-- Weather & Team Standings Controls -->
+        <div class="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-studio-800/70 border border-slate-200 dark:border-slate-700">
+          <p class="font-black text-blue-400">🌤️ حالة الطقس على البث</p>
+          <div class="grid grid-cols-2 gap-1.5">
+            <select id="inp-weather-cond" class="px-2 py-1.5 rounded-lg bg-white dark:bg-studio-900 border border-slate-200 dark:border-slate-700 font-bold">
+              <option value="☀️ مشمس">☀️ مشمس</option>
+              <option value="⛅ غائم جزئياً">⛅ غائم جزئياً</option>
+              <option value="🌧️ ممطر">🌧️ ممطر</option>
+              <option value="💨 عاصف">💨 عاصف</option>
+              <option value="🌙 ليلي صافٍ">🌙 ليلي صافٍ</option>
+            </select>
+            <input id="inp-weather-temp" type="text" value="18°C • رطوبة 55%" placeholder="الحرارة والرطوبة" class="px-2 py-1.5 rounded-lg bg-white dark:bg-studio-900 border border-slate-200 dark:border-slate-700 font-bold" />
+          </div>
+          <p class="font-black text-amber-400 pt-1">🏆 ترتيب الفريقين في البطولة</p>
+          <div class="grid grid-cols-2 gap-1.5">
+            <input id="inp-home-rank" type="text" value="المركز 1 • 27 ن" placeholder="ترتيب المستضيف" class="px-2 py-1.5 rounded-lg bg-white dark:bg-studio-900 border border-slate-200 dark:border-slate-700 font-bold" />
+            <input id="inp-away-rank" type="text" value="المركز 2 • 24 ن" placeholder="ترتيب الضيف" class="px-2 py-1.5 rounded-lg bg-white dark:bg-studio-900 border border-slate-200 dark:border-slate-700 font-bold" />
+          </div>
+        </div>
+
+        <!-- Zero-Account P2P Live Stream (No Phone / No Firebase Needed!) -->
+        <div class="space-y-2 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+          <div class="flex items-center justify-between">
+            <p class="font-black text-emerald-400">📡 بث مباشر بدون حساب (فوري)</p>
+            <span id="p2p-status-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-slate-300">متوقف</span>
+          </div>
+          <div class="flex gap-1.5">
+            <input id="inp-p2p-room" type="text" value="match1" placeholder="كود الغرفة (مثال: match1)" class="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-studio-900 border border-slate-200 dark:border-slate-700 font-bold text-center" dir="ltr" />
+            <button id="btn-p2p-toggle" onclick="toggleP2PStream()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">بدء البث</button>
+          </div>
+          <p class="text-[10px] text-slate-500 dark:text-slate-400">لا يحتاج هاتف أو تسجيل دخول! أدخل نفس الكود في <strong>sportcam_viewer.html</strong> على أي جهاز آخر للمشاهدة فوراً.</p>
+        </div>
+
+        <!-- Firebase Remote Broadcast Sync -->
+        <div class="space-y-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
+          <div class="flex items-center justify-between">
+            <p class="font-black text-amber-400">🔥 البث عن بُعد عبر Firebase</p>
+            <span id="fb-status-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-slate-300">غير متصل</span>
+          </div>
+          <input id="inp-fb-url" type="url" placeholder="رابط Firebase RTDB (مثال: https://project-default-rtdb.firebaseio.com)" class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-studio-900 border border-slate-200 dark:border-slate-700 text-[11px]" dir="ltr" />
+          <div class="flex gap-1.5">
+            <input id="inp-fb-room" type="text" value="match1" placeholder="كود الغرفة" class="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-studio-900 border border-slate-200 dark:border-slate-700 font-bold text-center" dir="ltr" />
+            <button id="btn-fb-toggle" onclick="toggleFirebaseSync()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs">تشغيل البث</button>
+          </div>
+          <p class="text-[10px] text-slate-500 dark:text-slate-400">أدخل نفس الرابط والكود في ملف <strong>sportcam_viewer.html</strong> على أي جهاز آخر لاستقبال البث مباشرة.</p>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <span class="font-bold">إظهار شارة "مباشر LIVE" بالانيميشن</span>
+          <input id="chk-live-bug" type="checkbox" checked class="w-4 h-4 accent-red-500" />
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="font-bold">تفعيل المؤثرات الصوتية للهدف والفار</span>
+          <input id="chk-sfx" type="checkbox" checked class="w-4 h-4 accent-blue-500" />
+        </div>
+      </div>
+
+      <!-- TAB 3: SCOREBOARD SETUP -->
+      <div id="stab-setup" class="hidden p-4 space-y-3.5 overflow-y-auto flex-1 text-xs">
+        <div>
+          <label class="block font-bold text-slate-500 dark:text-slate-400 mb-1">نمط لوحة النتائج (Scoreboard Style)</label>
+          <select id="sb-style" class="w-full px-3 py-2 rounded-xl font-bold bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-slate-700">
+            <option value="navy">الأزرق الملكي التلفزيوني (التصميم المطلوب)</option>
+            <option value="champions">دوري الأبطال (Champions)</option>
+            <option value="minimal">عصري مدمج (Minimal Pill)</option>
+            <option value="neon">نيون رياضي (Neon Pro)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-bold text-slate-500 dark:text-slate-400 mb-1">اسم الفريق المستضيف</label>
+            <input id="inp-home-name" type="text" value="مولودية الجزائر" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-slate-700 font-bold" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-500 dark:text-slate-400 mb-1">اختصار السكوربورد + لون</label>
+            <div class="flex gap-1.5">
+              <input id="inp-home-short" type="text" maxlength="5" value="MCA" class="w-full px-2 py-2 rounded-xl bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-slate-700 font-black uppercase text-center" />
+              <input id="inp-home-color" type="color" value="#10B981" class="w-10 h-9 rounded-xl cursor-pointer bg-transparent border-0" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-bold text-slate-500 dark:text-slate-400 mb-1">اسم الفريق الضيف</label>
+            <input id="inp-away-name" type="text" value="شباب بلوزداد" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-slate-700 font-bold" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-500 dark:text-slate-400 mb-1">اختصار السكوربورد + لون</label>
+            <div class="flex gap-1.5">
+              <input id="inp-away-short" type="text" maxlength="5" value="CRB" class="w-full px-2 py-2 rounded-xl bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-slate-700 font-black uppercase text-center" />
+              <input id="inp-away-color" type="color" value="#EF4444" class="w-10 h-9 rounded-xl cursor-pointer bg-transparent border-0" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-500 dark:text-slate-400 mb-1">اسم البطولة (لشاشة الاستراحة)</label>
+          <input id="inp-tournament" type="text" value="الرابطة المحترفة الأولى • بث مباشر" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-slate-700 font-bold" />
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-500 dark:text-slate-400 mb-1">صيغة ترميز التسجيل (Video Codec)</label>
+          <select id="rec-codec-select" class="w-full px-3 py-2 rounded-xl font-bold bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-slate-700">
+            <option value="auto">تلقائي (الأفضل للجهاز)</option>
+            <option value="mp4">MP4 (H.264 / AAC)</option>
+            <option value="webm">WebM (VP8 / Opus — متوافق بقوة)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <span class="font-bold">إظهار العلامة المائية SportCam</span>
+          <input id="chk-watermark" type="checkbox" checked class="w-4 h-4 accent-blue-500" />
+        </div>
+      </div>
+
+      <!-- TAB 4: SAVED HIGHLIGHTS & REPLAYS -->
+      <div id="stab-clips" class="hidden p-4 space-y-3 overflow-y-auto flex-1">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-500 dark:text-slate-400">أبرز اللقطات المحفوظة (Highlights)</span>
+          <button onclick="saveHighlight(15)" class="px-2.5 py-1 rounded-lg bg-[#1356C9] text-white text-[11px] font-bold">+ حفظ 15ث</button>
+        </div>
+        <div id="clips-list" class="space-y-2.5">
+          <p class="text-xs text-slate-500 text-center py-8">اضغط "لقطة 10ث" أثناء البث لحفظ أبرز اللحظات وإعادة عرضها.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- PRO VAR REVIEW ROOM MODAL -->
+  <div id="var-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-4 bg-black/90 backdrop-blur-md">
+    <div class="bg-[#081229] border border-[#1356C9]/60 w-full max-w-5xl rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh] text-slate-100">
+      <div class="px-4 py-3 bg-[#001F5B] border-b border-blue-500/30 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 text-xs font-black">VAR ROOM PRO</span>
+          <span class="font-bold text-xs sm:text-sm">غرفة تقنية الفار — تحليل بطيء • خطوط التسلل • رسم التحليل</span>
+        </div>
+        <button onclick="closeVarRoom()" class="p-1.5 rounded-xl hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="relative bg-black aspect-video w-full overflow-hidden select-none">
+        <canvas id="var-canvas" width="960" height="540" class="w-full h-full object-contain cursor-crosshair"></canvas>
+        <div class="absolute top-3 right-3 px-3 py-1 rounded-lg bg-[#001F5B]/90 border border-blue-400/40 text-amber-400 text-xs font-black flex items-center gap-2">
+          <span>VAR MONITOR</span>
+          <span id="var-speed-badge" class="text-white">0.5x</span>
+          <span id="var-zoom-badge" class="text-emerald-400">1.0x</span>
+        </div>
+        <div id="var-offside-verdict" class="hidden absolute top-3 left-3 px-3 py-1.5 rounded-xl text-xs font-black shadow-lg"></div>
+      </div>
+
+      <div class="p-3.5 sm:p-4 bg-[#0B1736] space-y-3 border-t border-blue-500/30 overflow-y-auto">
+        <div class="flex flex-wrap items-center gap-3">
+          <span id="var-frame-label" class="text-xs font-mono text-amber-400 w-20" dir="ltr">0 / 0</span>
+          <input id="var-scrubber" type="range" min="0" max="100" value="0" class="flex-1 accent-amber-500 cursor-pointer" />
+          <div class="flex items-center gap-1.5 text-[11px] font-bold">
+            <span>☀️ إضاءة</span>
+            <input id="var-brightness" type="range" min="70" max="180" value="100" class="w-20 accent-blue-400 cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button onclick="varStep(-15)" class="px-2.5 py-1.5 rounded-xl bg-[#001F5B] hover:bg-[#1356C9] text-xs font-bold">⏪ تراجع</button>
+            <button onclick="varStep(-1)" class="px-2 py-1.5 rounded-xl bg-[#001F5B] hover:bg-[#1356C9] text-xs font-bold">◀ إطار</button>
+            <button id="var-play-btn" onclick="toggleVarPlay()" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">⏸ إيقاف</button>
+            <button onclick="varStep(1)" class="px-2 py-1.5 rounded-xl bg-[#001F5B] hover:bg-[#1356C9] text-xs font-bold">إطار ▶</button>
+            <button onclick="varStep(15)" class="px-2.5 py-1.5 rounded-xl bg-[#001F5B] hover:bg-[#1356C9] text-xs font-bold">تقدم ⏩</button>
+          </div>
+
+          <div class="flex items-center gap-1 bg-black/40 p-1 rounded-xl">
+            <button onclick="setVarSpeed(0.15)" class="var-spd px-2 py-1 rounded-lg text-xs font-bold hover:bg-white/10">0.15x</button>
+            <button onclick="setVarSpeed(0.25)" class="var-spd px-2 py-1 rounded-lg text-xs font-bold hover:bg-white/10">0.25x</button>
+            <button onclick="setVarSpeed(0.5)" class="var-spd px-2 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950">0.5x</button>
+            <button onclick="setVarSpeed(1)" class="var-spd px-2 py-1 rounded-lg text-xs font-bold hover:bg-white/10">1x</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="cycleVarZoom()" class="px-2.5 py-1.5 rounded-xl bg-[#001F5B] hover:bg-[#1356C9] text-xs font-bold flex items-center gap-1">
+              <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+              <span>تكبير</span>
+            </button>
+            <button id="btn-offside-tool" onclick="toggleOffsideLines()" class="px-2.5 py-1.5 rounded-xl bg-[#001F5B] hover:bg-[#1356C9] text-xs font-bold">📏 خطوط التسلل</button>
+            <button id="btn-attack-dir" onclick="toggleAttackDir()" class="hidden px-2.5 py-1.5 rounded-xl bg-[#001F5B] text-xs font-bold">⬅️ اتجاه الهجوم</button>
+            <button id="btn-var-draw" onclick="toggleVarDraw()" class="px-2.5 py-1.5 rounded-xl bg-[#001F5B] hover:bg-[#1356C9] text-xs font-bold">✏️ قلم التحليل</button>
+            <button onclick="clearVarDrawings()" class="px-2 py-1.5 rounded-xl bg-red-500/20 text-red-400 text-xs font-bold">مسح الرسم</button>
+            <button onclick="toggleVarSplitScreen()" id="btn-room-split" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-black flex items-center gap-1">
+              <span>📺</span>
+              <span>عرض التحقق للجمهور</span>
+            </button>
+            <button onclick="broadcastVarReplay()" class="px-3 py-1.5 rounded-xl bg-[#1356C9] hover:bg-blue-500 text-white text-xs font-black flex items-center gap-1">
+              <i data-lucide="cast" class="w-3.5 h-3.5"></i>
+              <span>بث الإعادة</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-bold text-amber-400">إصدار القرار مباشرة من غرفة الفار:</span>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="issueVarFromRoom('هدف صحيح', '#10B981', '✅')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black">✅ هدف صحيح</button>
+            <button onclick="issueVarFromRoom('إلغاء الهدف - تسلل', '#EF4444', '🚩')" class="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-black">🚩 إلغاء - تسلل</button>
+            <button onclick="issueVarFromRoom('ركلة جزاء', '#F59E0B', '🎯')" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">🎯 ركلة جزاء</button>
+            <button onclick="issueVarFromRoom('لا توجد مخالفة', '#1356C9', '❌')" class="px-2.5 py-1.5 rounded-lg bg-[#1356C9] hover:bg-blue-500 text-white text-xs font-black">❌ لا مخالفة</button>
+            <button onclick="issueVarFromRoom('بطاقة حمراء', '#DC2626', '🟥')" class="px-2.5 py-1.5 rounded-lg bg-red-700 hover:bg-red-600 text-white text-xs font-black">🟥 طرد</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recorded Video Preview & Save Modal (Android / Samsung compatible) -->
+  <div id="rec-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 bg-black/85 backdrop-blur-md">
+    <div class="bg-[#081229] border border-[#1356C9]/60 w-full max-w-xl rounded-3xl shadow-2xl overflow-hidden flex flex-col text-slate-100">
+      <div class="px-4 py-3 bg-[#001F5B] border-b border-blue-500/30 flex items-center justify-between">
+        <span class="font-black text-sm">🎬 معاينة الفيديو المسجل وحفظه</span>
+        <button onclick="closeRecModal()" class="p-1.5 rounded-xl hover:bg-white/10">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <video id="rec-preview-video" controls playsinline class="w-full rounded-xl bg-black max-h-72"></video>
+        <p id="rec-format-info" class="text-[11px] text-slate-300 text-center"></p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <a id="btn-rec-pc" class="py-2.5 px-3 rounded-xl bg-[#1356C9] hover:bg-blue-500 text-white text-xs font-black text-center cursor-pointer flex items-center justify-center gap-1.5">
+            <span>💻</span><span>تحميل عادي للكمبيوتر</span>
+          </a>
+          <button id="btn-rec-android" onclick="saveForAndroid()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-1.5">
+            <span>📱</span><span>حفظ للأندرويد (ترميز مخصص)</span>
+          </button>
+        </div>
+        <a id="btn-rec-android-dl" class="hidden"></a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 max-w-xs pointer-events-none"></div>
+
+  <script>
+    // ===================== STATE =====================
+    const state = {
+      sport: 'football',
+      sourceMode: 'sim',
+      facingMode: 'environment',
+      camStream: null,
+      micEnabled: true,
+      torchOn: false,
+      camZoom: 1.0,
+      isFullscreen: false,
+      homeName: 'مولودية الجزائر',
+      awayName: 'شباب بلوزداد',
+      homeShort: 'MCA',
+      awayShort: 'CRB',
+      homeColor: '#10B981',
+      awayColor: '#EF4444',
+      homeScore: 1,
+      awayScore: 1,
+      homeReds: 0,
+      awayReds: 0,
+      tournament: 'الرابطة المحترفة الأولى • بث مباشر',
+      channelName: 'SportCam TV HD',
+      allGraphicsHidden: false,
+      showScoreboard: true,
+      showLiveBug: true,
+      showWatermark: true,
+      showStatsOverlay: false,
+      showWeatherOverlay: false,
+      showRankOverlay: false,
+      weatherCond: '☀️ مشمس',
+      weatherTemp: '18°C • رطوبة 55%',
+      homeRank: 'المركز 1 • 27 ن',
+      awayRank: 'المركز 2 • 24 ن',
+      showTicker: false,
+      tickerText: 'عاجل • بث مباشر وحصري بجودة عالية عبر SportCam TV • متابعة لحظية بتقنية الفار VAR',
+      tickerX: 1280,
+      possessionHome: 54,
+      sbStyle: 'navy',
+      clockSeconds: 1845,
+      clockRunning: false,
+      periodIndex: 0,
+      breakScreen: false,
+      varSplitScreen: false,
+      varCheckActive: false,
+      varDecisionOverlay: null,
+      lowerThirdOverlay: null,
+      varLog: [],
+      clips: [],
+      bufferFrames: [],
+      maxBufferFrames: 300,
+      varFrames: [], // snapshot when VAR room opens so indices don't shift!
+      isReplaying: false,
+      replayFrames: [],
+      replayIdx: 0,
+      varRoomOpen: false,
+      varPlaying: true,
+      varSpeed: 0.5,
+      varZoom: 1,
+      varBrightness: 100,
+      varFrameIdx: 0,
+      offsideLinesActive: false,
+      attackDir: 'left',
+      offsideRedX: 0.42,
+      offsideBlueX: 0.48,
+      draggingLine: null,
+      varDrawActive: false,
+      varIsDrawing: false,
+      varDrawPaths: [],
+      isRecording: false,
+      mediaRecorder: null,
+      recordedChunks: [],
+      recSeconds: 0,
+      sfxEnabled: true,
+      p2pEnabled: false,
+      p2pPeer: null,
+      p2pConns: [],
+      fbEnabled: false,
+      fbUrl: '',
+      fbRoom: 'match1',
+      fbBusy: false,
+      fbLastSent: 0,
+      ball: { x: 640, y: 360, vx: 4.5, vy: 3.1 },
+      players: [],
+      // Smooth Animation Progress (0..1)
+      anim: {
+        sb: 1,
+        stats: 0,
+        weather: 0,
+        rank: 0,
+        ticker: 0,
+        liveBug: 1,
+        varCheck: 0,
+        varSplit: 0,
+        varDecision: 0,
+        lowerThird: 0,
+        breakScr: 0
+      }
+    };
+
+    const PERIODS = {
+      football: ['الشوط 1', 'الشوط 2', 'إضافي 1', 'إضافي 2'],
+      basketball: ['الربع 1', 'الربع 2', 'الربع 3', 'الربع 4'],
+      volleyball: ['المجموعة 1', 'المجموعة 2', 'المجموعة 3', 'المجموعة 4', 'المجموعة 5'],
+      handball: ['الشوط 1', 'الشوط 2'],
+      tennis: ['المجموعة 1', 'المجموعة 2', 'المجموعة 3']
+    };
+
+    for (let i = 0; i < 10; i++) {
+      state.players.push({
+        team: i < 5 ? 'home' : 'away',
+        x: 200 + Math.random() * 880,
+        y: 140 + Math.random() * 440,
+        vx: (Math.random() - 0.5) * 3,
+        vy: (Math.random() - 0.5) * 3
+      });
+    }
+
+    const canvas = document.getElementById('broadcast-canvas');
+    const ctx = canvas.getContext('2d');
+    const varCanvas = document.getElementById('var-canvas');
+    const varCtx = varCanvas.getContext('2d');
+    const hiddenVideo = document.getElementById('hidden-video');
+
+    // ===================== AUDIO SFX =====================
+    let audioCtx = null;
+    function playTone(freq, dur, type = 'sine') {
+      if (!state.sfxEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    // ===================== HELPERS =====================
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    function formatClock(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const cls = type === 'var'
+        ? 'bg-amber-500 text-slate-950 border-amber-300'
+        : type === 'rec'
+        ? 'bg-red-600 text-white border-red-400'
+        : 'bg-[#001F5B] text-white border-blue-400/50';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl text-xs font-bold transition-all duration-300 ${cls}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    function drawAsymmetricPill(c, x, y, w, h, rBig = 16, rSmall = 3) {
+      c.beginPath();
+      c.moveTo(x + rSmall, y);
+      c.lineTo(x + w - rBig, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + rBig);
+      c.lineTo(x + w, y + h - rSmall);
+      c.quadraticCurveTo(x + w, y + h, x + w - rSmall, y + h);
+      c.lineTo(x + rBig, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - rBig);
+      c.lineTo(x, y + rSmall);
+      c.quadraticCurveTo(x, y, x + rSmall, y);
+      c.closePath();
+    }
+
+    // ===================== CANVAS RENDERING =====================
+    function drawSimPitch() {
+      for (let i = 0; i < 10; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#14532d' : '#166534';
+        ctx.fillRect(i * 128, 0, 128, 720);
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(50, 40, 1180, 640);
+      ctx.beginPath(); ctx.moveTo(640, 40); ctx.lineTo(640, 680); ctx.stroke();
+      ctx.beginPath(); ctx.arc(640, 360, 85, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeRect(50, 190, 170, 340);
+      ctx.strokeRect(1060, 190, 170, 340);
+
+      state.players.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 80 || p.x > 1200) p.vx *= -1;
+        if (p.y < 70 || p.y > 650) p.vy *= -1;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
+        ctx.fillStyle = p.team === 'home' ? state.homeColor : state.awayColor;
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      });
+
+      state.ball.x += state.ball.vx;
+      state.ball.y += state.ball.vy;
+      if (state.ball.x < 65 || state.ball.x > 1215) state.ball.vx *= -1;
+      if (state.ball.y < 55 || state.ball.y > 665) state.ball.vy *= -1;
+      ctx.beginPath();
+      ctx.arc(state.ball.x, state.ball.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    function drawVideoWithZoom() {
+      const z = state.camZoom;
+      const vw = hiddenVideo.videoWidth || 1280;
+      const vh = hiddenVideo.videoHeight || 720;
+      const scale = Math.max(1280 / vw, 720 / vh) * z;
+      const dw = vw * scale;
+      const dh = vh * scale;
+      ctx.drawImage(hiddenVideo, (1280 - dw) / 2, (720 - dh) / 2, dw, dh);
+    }
+
+    function updateAnimations() {
+      const speed = 0.16;
+      const vis = (flag) => (!state.allGraphicsHidden && flag) ? 1 : 0;
+
+      state.anim.sb = lerp(state.anim.sb, vis(state.showScoreboard), speed);
+      state.anim.stats = lerp(state.anim.stats, vis(state.showStatsOverlay), speed);
+      state.anim.weather = lerp(state.anim.weather, vis(state.showWeatherOverlay), speed);
+      state.anim.rank = lerp(state.anim.rank, vis(state.showRankOverlay), speed);
+      state.anim.ticker = lerp(state.anim.ticker, vis(state.showTicker), speed);
+      state.anim.liveBug = lerp(state.anim.liveBug, vis(state.showLiveBug), speed);
+      state.anim.varCheck = lerp(state.anim.varCheck, vis(state.varCheckActive), speed);
+      state.anim.varSplit = lerp(state.anim.varSplit, vis(state.varSplitScreen), speed);
+      state.anim.breakScr = lerp(state.anim.breakScr, vis(state.breakScreen), speed);
+
+      const varDecVis = !state.allGraphicsHidden && state.varDecisionOverlay && Date.now() < state.varDecisionOverlay.until;
+      state.anim.varDecision = lerp(state.anim.varDecision, varDecVis ? 1 : 0, speed);
+
+      const ltVis = !state.allGraphicsHidden && state.lowerThirdOverlay && Date.now() < state.lowerThirdOverlay.until;
+      state.anim.lowerThird = lerp(state.anim.lowerThird, ltVis ? 1 : 0, speed);
+    }
+
+    function drawScoreboard() {
+      const a = state.anim.sb;
+      if (a < 0.02) return;
+
+      // Top-Left, NO CLOCK, Team Abbreviations on both sides, Score in Center Royal Blue Box!
+      const barW = 340;
+      const barH = 48;
+      const x = 24 - (1 - a) * 140; // smooth slide from left!
+      const y = 20;
+
+      ctx.save();
+      ctx.globalAlpha = a;
+
+      if (state.sbStyle === 'minimal') {
+        ctx.fillStyle = 'rgba(0, 31, 91, 0.9)';
+        ctx.beginPath();
+        ctx.roundRect(x, y, 270, 42, 21);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 15px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(state.homeShort, x + 52, y + 26);
+        ctx.font = '900 20px Inter, sans-serif';
+        ctx.fillText(`${state.homeScore} - ${state.awayScore}`, x + 135, y + 28);
+        ctx.font = '900 15px Inter, sans-serif';
+        ctx.fillText(state.awayShort, x + 218, y + 26);
+        ctx.restore();
+        return;
+      }
+
+      const outerBg = state.sbStyle === 'champions' ? '#071130'
+        : state.sbStyle === 'neon' ? '#050B1F'
+        : '#001F5B';
+      const innerBg = state.sbStyle === 'neon' ? '#0EA5E9' : '#1356C9';
+      const borderCol = state.sbStyle === 'neon' ? '#38BDF8' : 'rgba(147, 197, 253, 0.35)';
+
+      // Outer Deep Navy Asymmetric Pill
+      ctx.fillStyle = outerBg;
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 1.5;
+      drawAsymmetricPill(ctx, x, y, barW, barH, 16, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Team Color Accent Bars
+      ctx.fillStyle = state.homeColor;
+      ctx.fillRect(x + 10, y + 10, 5, barH - 20);
+      ctx.fillStyle = state.awayColor;
+      ctx.fillRect(x + barW - 15, y + 10, 5, barH - 20);
+
+      // Red Card Dots
+      for (let i = 0; i < Math.min(state.homeReds, 3); i++) {
+        ctx.fillStyle = '#EF4444';
+        ctx.fillRect(x + 19 + i * 7, y + 5, 5, 8);
+      }
+      for (let i = 0; i < Math.min(state.awayReds, 3); i++) {
+        ctx.fillStyle = '#EF4444';
+        ctx.fillRect(x + barW - 24 - i * 7, y + 5, 5, 8);
+      }
+
+      // Center Royal Blue Asymmetric Pill (Score Box)
+      const boxW = 98;
+      const boxH = 38;
+      const bx = x + (barW - boxW) / 2;
+      const by = y + (barH - boxH) / 2;
+      ctx.fillStyle = innerBg;
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = 1;
+      drawAsymmetricPill(ctx, bx, by, boxW, boxH, 12, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      // Score
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 22px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${state.homeScore}  -  ${state.awayScore}`, x + barW / 2, y + 32);
+
+      // Left & Right Team Abbreviations
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 16px Inter, sans-serif';
+      ctx.fillText(state.homeShort, x + (bx - x) / 2 + 5, y + 30);
+      ctx.fillText(state.awayShort, bx + boxW + (x + barW - (bx + boxW)) / 2 - 5, y + 30);
+
+      ctx.restore();
+    }
+
+    function drawOverlays() {
+      // Channel & Live Bug (animated)
+      if (state.anim.liveBug > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = state.anim.liveBug;
+        ctx.fillStyle = 'rgba(0, 31, 91, 0.88)';
+        drawAsymmetricPill(ctx, 1020, 20, 235, 34, 10, 3);
+        ctx.fill();
+
+        ctx.fillStyle = '#EF4444';
+        ctx.beginPath();
+        ctx.roundRect(1188, 24, 62, 26, 6);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = '900 13px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('مباشر', 1219, 42);
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 13px Inter, sans-serif';
+        ctx.fillText(state.channelName, 1102, 42);
+        ctx.restore();
+      } else if (state.showWatermark && !state.allGraphicsHidden) {
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.font = 'bold 15px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('SportCam VAR PRO', 1255, 36);
+      }
+
+      // Animated Harmonized Navy/Royal Blue TV Quick Stats Overlay (top-left under scoreboard)
+      if (state.anim.stats > 0.02) {
+        const a = state.anim.stats;
+        const pH = state.possessionHome;
+        const pA = 100 - pH;
+        const sx = 24 - (1 - a) * 120;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = 'rgba(0, 31, 91, 0.92)';
+        ctx.strokeStyle = '#1356C9';
+        ctx.lineWidth = 2;
+        drawAsymmetricPill(ctx, sx, 82, 290, 120, 16, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1356C9';
+        drawAsymmetricPill(ctx, sx + 20, 92, 250, 24, 8, 3);
+        ctx.fill();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '900 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('إحصائيات المباراة • LIVE STATS', sx + 145, 108);
+
+        ctx.fillStyle = '#E2E8F0';
+        ctx.font = 'bold 13px Inter, sans-serif';
+        ctx.fillText(`${pH}%   الاستحواذ   ${pA}%`, sx + 145, 142);
+
+        ctx.fillStyle = '#0B1736';
+        ctx.fillRect(sx + 20, 152, 250, 10);
+        ctx.fillStyle = state.homeColor;
+        ctx.fillRect(sx + 20, 152, (250 * pH) / 100, 10);
+        ctx.fillStyle = state.awayColor;
+        ctx.fillRect(sx + 20 + (250 * pH) / 100, 152, (250 * pA) / 100, 10);
+
+        ctx.fillStyle = '#93C5FD';
+        ctx.font = 'bold 13px Inter, sans-serif';
+        ctx.fillText(`${state.homeShort}  ${state.homeScore} - ${state.awayScore}  ${state.awayShort}`, sx + 145, 186);
+        ctx.restore();
+      }
+
+      // Animated Weather Card (top-left under scoreboard or below stats)
+      if (state.anim.weather > 0.02) {
+        const a = state.anim.weather;
+        const wy = state.anim.stats > 0.1 ? 214 : 82;
+        const wx = 24 - (1 - a) * 120;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = 'rgba(0, 31, 91, 0.92)';
+        ctx.strokeStyle = '#1356C9';
+        ctx.lineWidth = 2;
+        drawAsymmetricPill(ctx, wx, wy, 290, 68, 14, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1356C9';
+        drawAsymmetricPill(ctx, wx + 14, wy + 10, 262, 22, 7, 3);
+        ctx.fill();
+        ctx.fillStyle = '#FBBF24';
+        ctx.font = '900 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('حالة الطقس في الملعب • WEATHER', wx + 145, wy + 25);
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 14px Inter, sans-serif';
+        ctx.fillText(`${state.weatherCond}   |   ${state.weatherTemp}`, wx + 145, wy + 52);
+        ctx.restore();
+      }
+
+      // Animated Team Standings / Rank Card
+      if (state.anim.rank > 0.02) {
+        const a = state.anim.rank;
+        let ry = 82;
+        if (state.anim.stats > 0.1) ry += 132;
+        if (state.anim.weather > 0.1) ry += 80;
+        const rx = 24 - (1 - a) * 120;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = 'rgba(0, 31, 91, 0.92)';
+        ctx.strokeStyle = '#1356C9';
+        ctx.lineWidth = 2;
+        drawAsymmetricPill(ctx, rx, ry, 290, 92, 14, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1356C9';
+        drawAsymmetricPill(ctx, rx + 14, ry + 10, 262, 22, 7, 3);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '900 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('ترتيب الفريقين • STANDINGS', rx + 145, ry + 25);
+
+        ctx.fillStyle = '#E2E8F0';
+        ctx.font = 'bold 13px Inter, sans-serif';
+        ctx.fillText(`${state.homeShort}:  ${state.homeRank}`, rx + 145, ry + 52);
+        ctx.fillText(`${state.awayShort}:  ${state.awayRank}`, rx + 145, ry + 76);
+        ctx.restore();
+      }
+
+      // Replay Watermark
+      if (state.isReplaying) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(19, 86, 201, 0.94)';
+        drawAsymmetricPill(ctx, 1020, 62, 235, 38, 12, 3);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⏪ إعادة فورية • REPLAY', 1137, 86);
+        ctx.restore();
+      }
+
+      // Animated Lower-Third Overlay (Goal / Card / Sub)
+      if (state.anim.lowerThird > 0.02 && state.lowerThirdOverlay) {
+        const a = state.anim.lowerThird;
+        const lt = state.lowerThirdOverlay;
+        const ly = 560 + (1 - a) * 60;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = 'rgba(0, 31, 91, 0.95)';
+        ctx.strokeStyle = lt.color;
+        ctx.lineWidth = 3;
+        drawAsymmetricPill(ctx, 470, ly, 520, 88, 18, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = lt.color;
+        drawAsymmetricPill(ctx, 484, ly + 10, 492, 34, 10, 3);
+        ctx.fill();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '900 20px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${lt.icon}  ${lt.title}`, 730, ly + 33);
+
+        ctx.fillStyle = '#F8FAFC';
+        ctx.font = 'bold 16px Inter, sans-serif';
+        ctx.fillText(lt.subtitle, 730, ly + 70);
+        ctx.restore();
+      }
+
+      // VAR Check Banner — BOTTOM-LEFT with smooth slide animation!
+      if (state.anim.varCheck > 0.02) {
+        const a = state.anim.varCheck;
+        const reason = document.getElementById('var-reason').value;
+        const vx = 24 - (1 - a) * 160;
+        const vy = 582;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = 'rgba(0, 31, 91, 0.95)';
+        ctx.strokeStyle = '#F59E0B';
+        ctx.lineWidth = 2.5;
+        drawAsymmetricPill(ctx, vx, vy, 410, 84, 16, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1356C9';
+        drawAsymmetricPill(ctx, vx + 12, vy + 10, 386, 30, 8, 3);
+        ctx.fill();
+
+        ctx.fillStyle = '#FBBF24';
+        ctx.font = '900 17px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚖️ VAR CHECK • جاري مراجعة الفار', vx + 205, vy + 30);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 14px Inter, sans-serif';
+        ctx.fillText(reason, vx + 205, vy + 64);
+        ctx.restore();
+      }
+
+      // Official VAR Decision Overlay — BOTTOM-LEFT with smooth slide animation!
+      if (state.anim.varDecision > 0.02 && state.varDecisionOverlay) {
+        const a = state.anim.varDecision;
+        const d = state.varDecisionOverlay;
+        const vx = 24 - (1 - a) * 180;
+        const vy = 556;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = 'rgba(0, 31, 91, 0.96)';
+        ctx.strokeStyle = d.color;
+        ctx.lineWidth = 3;
+        drawAsymmetricPill(ctx, vx, vy, 420, 110, 18, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1356C9';
+        drawAsymmetricPill(ctx, vx + 14, vy + 12, 392, 30, 8, 3);
+        ctx.fill();
+
+        ctx.fillStyle = '#FBBF24';
+        ctx.font = '900 14px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('VAR OFFICIAL DECISION • قرار الفار الرسمي', vx + 210, vy + 32);
+
+        ctx.fillStyle = d.color;
+        ctx.font = '900 26px Inter, sans-serif';
+        ctx.fillText(`${d.icon}  ${d.text}`, vx + 210, vy + 82);
+        ctx.restore();
+      }
+
+      // Animated Breaking News Ticker
+      if (state.anim.ticker > 0.02) {
+        const a = state.anim.ticker;
+        const ty = 682 + (1 - a) * 40;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = 'rgba(0, 31, 91, 0.94)';
+        ctx.fillRect(0, ty, 1280, 38);
+        ctx.fillStyle = '#1356C9';
+        ctx.fillRect(1140, ty, 140, 38);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 15px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('عاجل • LIVE', 1210, ty + 25);
+
+        ctx.beginPath();
+        ctx.rect(0, ty, 1135, 38);
+        ctx.clip();
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 16px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        state.tickerX -= 2.2;
+        if (state.tickerX < -900) state.tickerX = 1140;
+        ctx.fillText(state.tickerText, state.tickerX, ty + 25);
+        ctx.restore();
+      }
+
+      // Animated Break / Halftime Fullscreen Graphic
+      if (state.anim.breakScr > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = state.anim.breakScr;
+        ctx.fillStyle = 'rgba(0, 20, 64, 0.94)';
+        ctx.fillRect(0, 0, 1280, 720);
+        ctx.fillStyle = '#60A5FA';
+        ctx.font = '900 32px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('استراحة ما بين الشوطين', 640, 250);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 50px Inter, sans-serif';
+        ctx.fillText(`${state.homeName}   ${state.homeScore}  -  ${state.awayScore}   ${state.awayName}`, 640, 360);
+
+        ctx.fillStyle = '#93C5FD';
+        ctx.font = 'bold 22px Inter, sans-serif';
+        ctx.fillText(state.tournament, 640, 430);
+        ctx.restore();
+      }
+    }
+
+    // Offscreen canvas to hold raw live feed for Split VAR Screen
+    const liveFeedCanvas = document.createElement('canvas');
+    liveFeedCanvas.width = 640;
+    liveFeedCanvas.height = 360;
+    const liveFeedCtx = liveFeedCanvas.getContext('2d');
+
+    function drawVarSplitScreen() {
+      const a = state.anim.varSplit;
+      if (a < 0.02) return;
+
+      ctx.save();
+      ctx.globalAlpha = a;
+
+      // Full Deep Navy Backdrop (#001F5B) matching user reference
+      ctx.fillStyle = '#001F5B';
+      ctx.fillRect(0, 0, 1280, 720);
+
+      // Header Banner
+      ctx.fillStyle = '#1356C9';
+      drawAsymmetricPill(ctx, 410, 22, 460, 44, 14, 4);
+      ctx.fill();
+      ctx.fillStyle = '#FBBF24';
+      ctx.font = '900 18px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚖️ VAR CHECK • جاري التحقق من اللقطة', 640, 50);
+
+      const reason = document.getElementById('var-reason').value;
+      ctx.fillStyle = '#E2E8F0';
+      ctx.font = 'bold 15px Inter, sans-serif';
+      ctx.fillText(reason, 640, 92);
+
+      // LEFT WIDE RECTANGLE: VAR Room Replay (with offside lines, zoom, brightness, drawings!)
+      const lx = 50, ly = 125, lw = 735, lh = 450;
+      ctx.save();
+      drawAsymmetricPill(ctx, lx, ly, lw, lh, 24, 6);
+      ctx.clip();
+      ctx.fillStyle = '#000814';
+      ctx.fillRect(lx, ly, lw, lh);
+      if (state.varRoomOpen) {
+        ctx.drawImage(varCanvas, lx, ly, lw, lh);
+      } else if (state.bufferFrames.length > 0) {
+        const idx = Math.floor((Date.now() / 66) % state.bufferFrames.length);
+        const snap = state.bufferFrames[idx];
+        if (snap) ctx.drawImage(snap, lx, ly, lw, lh);
+      }
+      ctx.restore();
+
+      // Royal Blue Frame around Left Rectangle
+      ctx.strokeStyle = '#1356C9';
+      ctx.lineWidth = 5;
+      drawAsymmetricPill(ctx, lx, ly, lw, lh, 24, 6);
+      ctx.stroke();
+
+      // Label under Left Box
+      ctx.fillStyle = '#1356C9';
+      drawAsymmetricPill(ctx, lx + 20, ly + lh + 14, 230, 34, 10, 3);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 14px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('⏪ إعادة غرفة الفار (VAR REPLAY)', lx + 135, ly + lh + 36);
+
+      // RIGHT SQUARE: Live Broadcast Feed
+      const rx = 820, ry = 125, rw = 410, rh = 450;
+      ctx.save();
+      drawAsymmetricPill(ctx, rx, ry, rw, rh, 24, 6);
+      ctx.clip();
+      ctx.fillStyle = '#000814';
+      ctx.fillRect(rx, ry, rw, rh);
+      // Center-crop 16:9 liveFeedCanvas into square-ish box cleanly
+      const cropW = 360 * (rw / rh);
+      const cropX = (640 - cropW) / 2;
+      ctx.drawImage(liveFeedCanvas, cropX, 0, cropW, 360, rx, ry, rw, rh);
+      ctx.restore();
+
+      // Royal Blue Frame around Right Box
+      ctx.strokeStyle = '#1356C9';
+      ctx.lineWidth = 5;
+      drawAsymmetricPill(ctx, rx, ry, rw, rh, 24, 6);
+      ctx.stroke();
+
+      // Label under Right Box
+      ctx.fillStyle = '#EF4444';
+      drawAsymmetricPill(ctx, rx + 90, ry + rh + 14, 230, 34, 10, 3);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 14px Inter, sans-serif';
+      ctx.fillText('🔴 البث المباشر (LIVE)', rx + 205, ry + rh + 36);
+
+      ctx.restore();
+    }
+
+    // External Broadcast Sync (BroadcastChannel + popup window)
+    let broadcastChan = null;
+    try { broadcastChan = new BroadcastChannel('sportcam_live_sync'); } catch (e) {}
+    let externalWin = null;
+    let streamCounter = 0;
+
+    function openExternalViewer() {
+      const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>SportCam Live Broadcast</title><style>body{margin:0;background:#000;display:flex;align-items:center;justify-content:center;height:100vh;overflow:hidden}img{width:100%;height:100%;object-fit:contain}</style></head><body><img id="v" alt="Live"/><script>const bc=new BroadcastChannel('sportcam_live_sync');bc.onmessage=e=>{if(e.data&&e.data.frame)document.getElementById('v').src=e.data.frame};window.addEventListener('message',e=>{if(e.data&&e.data.frame)document.getElementById('v').src=e.data.frame});<\/script></body></html>`;
+      try {
+        const blob = new Blob([html], { type: 'text/html' });
+        externalWin = window.open(URL.createObjectURL(blob), 'SportCamViewer', 'width=1024,height=576');
+        showToast('تم فتح نافذة البث المنفصلة للجمهور!');
+      } catch (e) {
+        showToast('افتح ملف sportcam_viewer.html في نافذة ثانية لاستقبال البث');
+      }
+    }
+
+    let frameCounter = 0;
+    function renderBroadcastLoop() {
+      ctx.clearRect(0, 0, 1280, 720);
+      updateAnimations();
+
+      // Always render live feed first into canvas
+      if ((state.sourceMode === 'camera' || state.sourceMode === 'video') && hiddenVideo.readyState >= 2) {
+        drawVideoWithZoom();
+      } else {
+        drawSimPitch();
+      }
+
+      // Save raw live feed for Split VAR right square & rolling buffer
+      frameCounter++;
+      if (frameCounter % 2 === 0) {
+        liveFeedCtx.drawImage(canvas, 0, 0, 640, 360);
+        if (!state.breakScreen && !state.isReplaying && !state.varSplitScreen) {
+          const snap = document.createElement('canvas');
+          snap.width = 640;
+          snap.height = 360;
+          snap.getContext('2d').drawImage(liveFeedCanvas, 0, 0);
+          state.bufferFrames.push(snap);
+          if (state.bufferFrames.length > state.maxBufferFrames) {
+            state.bufferFrames.shift();
+          }
+        }
+      }
+
+      // If Instant Replay is active, draw replay over live feed
+      if (state.isReplaying && state.replayFrames.length > 0) {
+        const snap = state.replayFrames[Math.floor(state.replayIdx)];
+        if (snap) ctx.drawImage(snap, 0, 0, 1280, 720);
+        state.replayIdx += 0.5;
+        if (state.replayIdx >= state.replayFrames.length) {
+          state.isReplaying = false;
+          showToast('انتهت الإعادة الفورية — العودة للبث المباشر');
+        }
+      }
+
+      // If Split VAR Screen is active, draw it smoothly with animation
+      drawVarSplitScreen();
+
+      drawScoreboard();
+      drawOverlays();
+
+      // Stream frames (~15fps) to sportcam_viewer.html, external popup, and Firebase RTDB
+      streamCounter++;
+      if (streamCounter % 4 === 0) {
+        const needLocal = broadcastChan || (externalWin && !externalWin.closed);
+        const needP2P = state.p2pEnabled && state.p2pConns.length > 0;
+        const needFb = state.fbEnabled && state.fbUrl && !state.fbBusy && (Date.now() - state.fbLastSent > 220);
+        if (needLocal || needP2P || needFb) {
+          try {
+            const dataUrl = canvas.toDataURL('image/jpeg', (needFb || needP2P) ? 0.5 : 0.65);
+            if (broadcastChan) broadcastChan.postMessage({ frame: dataUrl });
+            if (externalWin && !externalWin.closed) externalWin.postMessage({ frame: dataUrl }, '*');
+            if (needP2P) {
+              state.p2pConns = state.p2pConns.filter(c => c.open);
+              state.p2pConns.forEach(c => { try { c.send({ frame: dataUrl }); } catch (err) {} });
+              document.getElementById('p2p-status-badge').textContent = `يبث (${state.p2pConns.length} مشاهد)`;
+            }
+            if (needFb) {
+              pushFrameToFirebase(dataUrl);
+            }
+          } catch (e) {}
+        }
+      }
+
+      requestAnimationFrame(renderBroadcastLoop);
+    }
+
+    // ===================== PRO VAR ROOM RENDERING =====================
+    function updateOffsideVerdict() {
+      const el = document.getElementById('var-offside-verdict');
+      if (!state.offsideLinesActive) {
+        el.classList.add('hidden');
+        return;
+      }
+      el.classList.remove('hidden');
+      const isOffside = state.attackDir === 'left'
+        ? state.offsideRedX < state.offsideBlueX
+        : state.offsideRedX > state.offsideBlueX;
+      if (isOffside) {
+        el.className = 'absolute top-3 left-3 px-3 py-1.5 rounded-xl text-xs font-black shadow-lg bg-red-600 text-white';
+        el.textContent = '🚩 تسلل واضح (OFFSIDE)';
+      } else {
+        el.className = 'absolute top-3 left-3 px-3 py-1.5 rounded-xl text-xs font-black shadow-lg bg-emerald-600 text-white';
+        el.textContent = '✅ موقف سليم (ONSIDE)';
+      }
+    }
+
+    function renderVarRoomLoop() {
+      if (!state.varRoomOpen) return;
+      varCtx.clearRect(0, 0, 960, 540);
+
+      const frames = state.varFrames;
+      if (frames.length > 0) {
+        const idx = Math.max(0, Math.min(frames.length - 1, Math.floor(state.varFrameIdx)));
+        const snap = frames[idx];
+        varCtx.save();
+        varCtx.filter = `brightness(${state.varBrightness}%)`;
+        const z = state.varZoom;
+        const w = 960 * z;
+        const h = 540 * z;
+        varCtx.drawImage(snap, (960 - w) / 2, (540 - h) / 2, w, h);
+        varCtx.restore();
+
+        document.getElementById('var-frame-label').textContent = `${idx + 1} / ${frames.length}`;
+        document.getElementById('var-scrubber').max = Math.max(0, frames.length - 1);
+        document.getElementById('var-scrubber').value = idx;
+
+        if (state.varPlaying) {
+          state.varFrameIdx += state.varSpeed * 0.4;
+          if (state.varFrameIdx >= frames.length) state.varFrameIdx = 0;
+        }
+      }
+
+      if (state.varDrawPaths.length > 0) {
+        varCtx.save();
+        varCtx.strokeStyle = '#FACC15';
+        varCtx.lineWidth = 4;
+        varCtx.lineCap = 'round';
+        varCtx.lineJoin = 'round';
+        state.varDrawPaths.forEach(path => {
+          if (path.length < 2) return;
+          varCtx.beginPath();
+          varCtx.moveTo(path[0].x * 960, path[0].y * 540);
+          for (let i = 1; i < path.length; i++) {
+            varCtx.lineTo(path[i].x * 960, path[i].y * 540);
+          }
+          varCtx.stroke();
+        });
+        varCtx.restore();
+      }
+
+      if (state.offsideLinesActive) {
+        const rx = state.offsideRedX * 960;
+        const bx = state.offsideBlueX * 960;
+        varCtx.fillStyle = 'rgba(239, 68, 68, 0.16)';
+        varCtx.fillRect(Math.min(rx, bx), 0, Math.abs(rx - bx), 540);
+
+        varCtx.strokeStyle = '#EF4444';
+        varCtx.lineWidth = 3;
+        varCtx.setLineDash([8, 5]);
+        varCtx.beginPath(); varCtx.moveTo(rx, 0); varCtx.lineTo(rx, 540); varCtx.stroke();
+
+        varCtx.strokeStyle = '#3B82F6';
+        varCtx.beginPath(); varCtx.moveTo(bx, 0); varCtx.lineTo(bx, 540); varCtx.stroke();
+        varCtx.setLineDash([]);
+
+        varCtx.fillStyle = '#EF4444';
+        varCtx.fillRect(rx - 38, 12, 76, 22);
+        varCtx.fillStyle = '#fff';
+        varCtx.font = 'bold 11px Inter, sans-serif';
+        varCtx.textAlign = 'center';
+        varCtx.fillText('مهاجم', rx, 27);
+
+        varCtx.fillStyle = '#3B82F6';
+        varCtx.fillRect(bx - 38, 40, 76, 22);
+        varCtx.fillStyle = '#fff';
+        varCtx.fillText('مدافع', bx, 55);
+
+        updateOffsideVerdict();
+      }
+      requestAnimationFrame(renderVarRoomLoop);
+    }
+
+    // ===================== TV DIRECTOR & CONTROLS =====================
+    function adjustScore(team, delta) {
+      if (team === 'home') {
+        state.homeScore = Math.max(0, state.homeScore + delta);
+        document.getElementById('ctrl-home-score').textContent = state.homeScore;
+      } else {
+        state.awayScore = Math.max(0, state.awayScore + delta);
+        document.getElementById('ctrl-away-score').textContent = state.awayScore;
+      }
+    }
+
+    function addRedCard(team) {
+      if (team === 'home') state.homeReds = (state.homeReds + 1) % 4;
+      else state.awayReds = (state.awayReds + 1) % 4;
+      triggerCardGraphic('red', team === 'home' ? state.homeName : state.awayName);
+    }
+
+    function triggerGoalBanner(team) {
+      const tName = team === 'home' ? state.homeName : state.awayName;
+      const tColor = team === 'home' ? state.homeColor : state.awayColor;
+      const player = document.getElementById('tv-player-name').value.trim();
+      const min = Math.floor(state.clockSeconds / 60) + 1;
+      state.lowerThirdOverlay = {
+        title: `GOAL! هدف — ${tName}`,
+        subtitle: player ? `${player} • الدقيقة ${min}'` : `الدقيقة ${min}'`,
+        color: tColor,
+        icon: '⚽',
+        until: Date.now() + 4500
+      };
+      playTone(660, 0.25, 'triangle');
+      setTimeout(() => playTone(880, 0.45, 'triangle'), 180);
+    }
+
+    function triggerCardGraphic(type, teamLabel = '') {
+      const player = document.getElementById('tv-player-name').value.trim() || teamLabel || 'لاعب';
+      const isRed = type === 'red';
+      state.lowerThirdOverlay = {
+        title: isRed ? 'بطاقة حمراء • RED CARD' : 'بطاقة صفراء • YELLOW CARD',
+        subtitle: `${player} • الدقيقة ${Math.floor(state.clockSeconds / 60) + 1}'`,
+        color: isRed ? '#EF4444' : '#EAB308',
+        icon: isRed ? '🟥' : '🟨',
+        until: Date.now() + 4000
+      };
+      playTone(isRed ? 240 : 440, 0.3, 'sawtooth');
+    }
+
+    function triggerSubGraphic() {
+      const pIn = document.getElementById('tv-sub-in').value.trim() || 'لاعب بديل';
+      const pOut = document.getElementById('tv-sub-out').value.trim() || 'لاعب خارج';
+      state.lowerThirdOverlay = {
+        title: 'تبديل • SUBSTITUTION',
+        subtitle: `🟢 دخول: ${pIn}   |   🔴 خروج: ${pOut}`,
+        color: '#1356C9',
+        icon: '🔄',
+        until: Date.now() + 4500
+      };
+    }
+
+    function nextPeriod() {
+      const list = PERIODS[state.sport] || ['الشوط 1'];
+      state.periodIndex = (state.periodIndex + 1) % list.length;
+      document.getElementById('ctrl-period').textContent = list[state.periodIndex];
+    }
+
+    function resetClock() {
+      state.clockSeconds = 0;
+      document.getElementById('ctrl-clock').textContent = '00:00';
+    }
+
+    function toggleScoreboardVisible() {
+      state.showScoreboard = !state.showScoreboard;
+      const btn = document.getElementById('btn-toggle-sb');
+      btn.classList.toggle('bg-[#1356C9]', state.showScoreboard);
+      btn.classList.toggle('text-white', state.showScoreboard);
+      btn.classList.toggle('bg-slate-200', !state.showScoreboard);
+      btn.classList.toggle('dark:bg-studio-800', !state.showScoreboard);
+    }
+
+    function toggleAllGraphics() {
+      state.allGraphicsHidden = !state.allGraphicsHidden;
+      const btn = document.getElementById('btn-clean-feed');
+      btn.textContent = state.allGraphicsHidden ? '👁️ إظهار الكل' : '✨ إخفاء/إظهار الكل';
+      btn.classList.toggle('bg-amber-500', state.allGraphicsHidden);
+      btn.classList.toggle('text-slate-950', state.allGraphicsHidden);
+      btn.classList.toggle('bg-emerald-600', !state.allGraphicsHidden);
+      btn.classList.toggle('text-white', !state.allGraphicsHidden);
+      showToast(state.allGraphicsHidden ? 'تم إخفاء جميع الرسوميات بالانيميشن (شاشة صافية)' : 'تم إظهار الرسوميات بالانيميشن');
+    }
+
+    function toggleWeatherOverlay() {
+      state.showWeatherOverlay = !state.showWeatherOverlay;
+      document.getElementById('btn-weather-overlay').classList.toggle('bg-[#1356C9]', state.showWeatherOverlay);
+      document.getElementById('btn-weather-overlay').classList.toggle('text-white', state.showWeatherOverlay);
+    }
+
+    function toggleRankOverlay() {
+      state.showRankOverlay = !state.showRankOverlay;
+      document.getElementById('btn-rank-overlay').classList.toggle('bg-[#1356C9]', state.showRankOverlay);
+      document.getElementById('btn-rank-overlay').classList.toggle('text-white', state.showRankOverlay);
+    }
+
+    function toggleStatsOverlay() {
+      state.showStatsOverlay = !state.showStatsOverlay;
+      document.getElementById('btn-stats-overlay').classList.toggle('bg-[#1356C9]', state.showStatsOverlay);
+      document.getElementById('btn-stats-overlay').classList.toggle('text-white', state.showStatsOverlay);
+    }
+
+    function toggleTicker() {
+      state.showTicker = !state.showTicker;
+      document.getElementById('btn-ticker').classList.toggle('bg-[#1356C9]', state.showTicker);
+      document.getElementById('btn-ticker').classList.toggle('text-white', state.showTicker);
+    }
+
+    function toggleDirectorFullscreen() {
+      const wrapper = document.getElementById('stage-wrapper');
+      const hud = document.getElementById('fullscreen-hud');
+      state.isFullscreen = !state.isFullscreen;
+      wrapper.classList.toggle('director-fullscreen', state.isFullscreen);
+      hud.classList.toggle('hidden', !state.isFullscreen);
+      hud.classList.toggle('flex', state.isFullscreen);
+
+      if (state.isFullscreen && wrapper.requestFullscreen) {
+        wrapper.requestFullscreen().catch(() => {});
+      } else if (!state.isFullscreen && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    setInterval(() => {
+      if (state.clockRunning) {
+        state.clockSeconds += 1;
+        document.getElementById('ctrl-clock').textContent = formatClock(state.clockSeconds);
+      }
+      if (state.isRecording) {
+        state.recSeconds += 1;
+        document.getElementById('rec-timer').textContent = formatClock(state.recSeconds);
+      }
+    }, 1000);
+
+    document.getElementById('btn-clock-toggle').addEventListener('click', () => {
+      state.clockRunning = !state.clockRunning;
+      const btn = document.getElementById('btn-clock-toggle');
+      btn.innerHTML = state.clockRunning
+        ? `<i data-lucide="pause" class="w-3.5 h-3.5"></i><span>إيقاف</span>`
+        : `<i data-lucide="play" class="w-3.5 h-3.5"></i><span>تشغيل</span>`;
+      if (window.lucide) lucide.createIcons();
+    });
+
+    function toggleP2PStream() {
+      const btn = document.getElementById('btn-p2p-toggle');
+      const badge = document.getElementById('p2p-status-badge');
+      if (state.p2pEnabled) {
+        state.p2pEnabled = false;
+        if (state.p2pPeer) { try { state.p2pPeer.destroy(); } catch (e) {} state.p2pPeer = null; }
+        state.p2pConns = [];
+        btn.textContent = 'بدء البث';
+        btn.className = 'px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs';
+        badge.textContent = 'متوقف';
+        badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-slate-300';
+        showToast('تم إيقاف البث المباشر');
+        return;
+      }
+
+      if (typeof Peer === 'undefined') {
+        showToast('تعذر تحميل خدمة البث — تحقق من الإنترنت');
+        return;
+      }
+
+      const room = (document.getElementById('inp-p2p-room').value.trim() || 'match1').replace(/[^a-zA-Z0-9_-]/g, '');
+      const peerId = 'sportcam-studio-' + room;
+      state.p2pEnabled = true;
+      btn.textContent = 'إيقاف البث';
+      btn.className = 'px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-black text-xs';
+      badge.textContent = 'جاري الاتصال...';
+      badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500 text-slate-950';
+
+      try {
+        const peer = new Peer(peerId);
+        state.p2pPeer = peer;
+        peer.on('open', () => {
+          badge.textContent = 'جاهز (0 مشاهد)';
+          badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white';
+          showToast('البث جاهز! افتح ملف الجمهور وأدخل الكود: ' + room);
+        });
+        peer.on('connection', conn => {
+          state.p2pConns.push(conn);
+          conn.on('open', () => {
+            badge.textContent = `يبث (${state.p2pConns.length} مشاهد)`;
+            showToast('انضم مشاهد جديد للبث!');
+          });
+        });
+        peer.on('error', err => {
+          badge.textContent = 'خطأ: غيّر الكود';
+          badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-red-600 text-white';
+        });
+      } catch (e) {
+        showToast('حدث خطأ في بدء البث');
+      }
+    }
+
+    async function pushFrameToFirebase(frameUrl) {
+      state.fbBusy = true;
+      state.fbLastSent = Date.now();
+      const base = state.fbUrl.replace(/\/+$/, '');
+      const room = encodeURIComponent(state.fbRoom || 'match1');
+      try {
+        const res = await fetch(`${base}/sportcam/${room}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            frame: frameUrl,
+            home: state.homeShort,
+            away: state.awayShort,
+            homeScore: state.homeScore,
+            awayScore: state.awayScore,
+            ts: Date.now()
+          })
+        });
+        const badge = document.getElementById('fb-status-badge');
+        if (res.ok) {
+          badge.textContent = 'متصل • يبث';
+          badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white';
+        } else {
+          badge.textContent = 'خطأ صلاحيات';
+          badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-red-600 text-white';
+        }
+      } catch (e) {
+        const badge = document.getElementById('fb-status-badge');
+        badge.textContent = 'فشل الاتصال';
+        badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-red-600 text-white';
+      } finally {
+        state.fbBusy = false;
+      }
+    }
+
+    function toggleFirebaseSync() {
+      const url = document.getElementById('inp-fb-url').value.trim();
+      const room = document.getElementById('inp-fb-room').value.trim() || 'match1';
+      if (!state.fbEnabled && (!url || !url.startsWith('https://'))) {
+        showToast('أدخل رابط Firebase RTDB يبدأ بـ https://');
+        return;
+      }
+      state.fbUrl = url;
+      state.fbRoom = room;
+      state.fbEnabled = !state.fbEnabled;
+      try {
+        localStorage.setItem('sportcam_fb_url', url);
+        localStorage.setItem('sportcam_fb_room', room);
+      } catch (e) {}
+      const btn = document.getElementById('btn-fb-toggle');
+      const badge = document.getElementById('fb-status-badge');
+      btn.textContent = state.fbEnabled ? 'إيقاف البث' : 'تشغيل البث';
+      btn.className = state.fbEnabled
+        ? 'px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-black text-xs'
+        : 'px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs';
+      if (!state.fbEnabled) {
+        badge.textContent = 'متوقف';
+        badge.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-slate-300';
+      }
+      showToast(state.fbEnabled ? 'بدأ إرسال البث المباشر إلى Firebase' : 'تم إيقاف بث Firebase');
+    }
+
+    function toggleVarSplitScreen() {
+      state.varSplitScreen = !state.varSplitScreen;
+      if (state.varSplitScreen && state.varFrames.length === 0) {
+        state.varFrames = state.bufferFrames.slice();
+      }
+      const b1 = document.getElementById('btn-var-split');
+      const b2 = document.getElementById('btn-room-split');
+      if (b1) {
+        b1.classList.toggle('bg-[#1356C9]', state.varSplitScreen);
+        b1.classList.toggle('text-white', state.varSplitScreen);
+      }
+      if (b2) {
+        b2.classList.toggle('bg-amber-500', state.varSplitScreen);
+        b2.classList.toggle('text-slate-950', state.varSplitScreen);
+      }
+      showToast(state.varSplitScreen ? 'تم عرض شاشة التحقق المقسمة للجمهور' : 'تم إخفاء شاشة التحقق المقسمة', 'var');
+    }
+
+    function toggleVarCheckBanner() {
+      state.varCheckActive = !state.varCheckActive;
+      const btn = document.getElementById('btn-var-check');
+      btn.classList.toggle('bg-amber-500', state.varCheckActive);
+      btn.classList.toggle('text-slate-950', state.varCheckActive);
+      if (state.varCheckActive) playTone(520, 0.25, 'sine');
+      showToast(state.varCheckActive ? 'تم إظهار إشارة مراجعة الفار أسفل اليسار' : 'تم إخفاء إشارة مراجعة الفار', 'var');
+    }
+
+    function toggleBreakScreen() {
+      state.breakScreen = !state.breakScreen;
+      const btn = document.getElementById('btn-break');
+      btn.classList.toggle('bg-[#1356C9]', state.breakScreen);
+      btn.classList.toggle('text-white', state.breakScreen);
+    }
+
+    function issueVarDecision(text, color, icon) {
+      state.varCheckActive = false;
+      document.getElementById('btn-var-check').classList.remove('bg-amber-500', 'text-slate-950');
+      state.varDecisionOverlay = { text, color, icon, until: Date.now() + 6000 };
+      playTone(784, 0.3, 'triangle');
+
+      state.varLog.unshift({
+        time: formatClock(state.clockSeconds),
+        reason: document.getElementById('var-reason').value,
+        decision: `${icon} ${text}`
+      });
+      renderVarLog();
+      showToast(`قرار الفار: ${text}`, 'var');
+    }
+
+    function hideVarDecision() {
+      state.varDecisionOverlay = null;
+    }
+
+    function issueVarFromRoom(text, color, icon) {
+      closeVarRoom();
+      issueVarDecision(text, color, icon);
+    }
+
+    function renderVarLog() {
+      const list = document.getElementById('var-log-list');
+      if (state.varLog.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">لم يتم تسجيل قرارات فار بعد.</p>`;
+        return;
+      }
+      list.innerHTML = state.varLog.map(item => `
+        <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-slate-700 text-xs">
+          <div class="flex justify-between font-black">
+            <span>${item.decision}</span>
+            <span class="text-amber-500 font-mono">${item.time}</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${item.reason}</p>
+        </div>
+      `).join('');
+    }
+
+    function clearVarLog() {
+      state.varLog = [];
+      renderVarLog();
+    }
+
+    // ===================== INSTANT REPLAY & HIGHLIGHTS =====================
+    function saveHighlight(seconds) {
+      const count = Math.min(state.bufferFrames.length, seconds * 15);
+      if (count < 5) {
+        showToast('انتظر ثوانٍ قليلة لجمع إطارات اللقطة');
+        return;
+      }
+      const frames = state.bufferFrames.slice(-count);
+      const thumb = frames[Math.floor(frames.length / 2)].toDataURL('image/jpeg', 0.7);
+      state.clips.unshift({
+        id: Date.now(),
+        time: formatClock(state.clockSeconds),
+        score: `${state.homeShort} ${state.homeScore} - ${state.awayScore} ${state.awayShort}`,
+        thumb,
+        frames
+      });
+      renderClips();
+      showToast(`تم حفظ لقطة (${seconds}ث) في قائمة اللقطات`);
+    }
+
+    function triggerInstantReplay(seconds) {
+      const count = Math.min(state.bufferFrames.length, seconds * 15);
+      if (count < 5) {
+        showToast('لا توجد إطارات كافية للإعادة الفورية بعد');
+        return;
+      }
+      state.replayFrames = state.bufferFrames.slice(-count);
+      state.replayIdx = 0;
+      state.isReplaying = true;
+      showToast('جاري عرض الإعادة الفورية على البث');
+    }
+
+    function playSavedClip(id) {
+      const clip = state.clips.find(c => c.id === id);
+      if (!clip) return;
+      state.replayFrames = clip.frames;
+      state.replayIdx = 0;
+      state.isReplaying = true;
+      showToast(`إعادة اللقطة (${clip.time}) على البث`);
+    }
+
+    function renderClips() {
+      document.getElementById('clips-count').textContent = state.clips.length;
+      const list = document.getElementById('clips-list');
+      if (state.clips.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-500 text-center py-8">اضغط "لقطة 10ث" أثناء البث لحفظ أبرز اللحظات وإعادة عرضها.</p>`;
+        return;
+      }
+      list.innerHTML = state.clips.map(c => `
+        <div class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-100 dark:bg-studio-800 border border-slate-200 dark:border-slate-700">
+          <img src="${c.thumb}" class="w-20 h-12 rounded-lg object-cover shrink-0" />
+          <div class="flex-1 min-w-0">
+            <p class="font-bold text-xs truncate">${c.score}</p>
+            <p class="text-[11px] text-slate-500 font-mono">الدقيقة ${c.time}</p>
+          </div>
+          <button onclick="playSavedClip(${c.id})" class="px-2.5 py-1.5 rounded-lg bg-[#1356C9] hover:bg-blue-500 text-white text-[11px] font-bold">إعادة</button>
+        </div>
+      `).join('');
+    }
+
+    // ===================== VAR ROOM CONTROLS =====================
+    function openVarRoom() {
+      // Snapshot current buffer so live frames don't shift indices while stepping/pausing!
+      state.varFrames = state.bufferFrames.slice();
+      state.varRoomOpen = true;
+      state.varFrameIdx = Math.max(0, state.varFrames.length - 60);
+      state.varPlaying = true;
+      updateVarPlayBtn();
+      const modal = document.getElementById('var-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      renderVarRoomLoop();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeVarRoom() {
+      state.varRoomOpen = false;
+      const modal = document.getElementById('var-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateVarPlayBtn() {
+      const btn = document.getElementById('var-play-btn');
+      btn.textContent = state.varPlaying ? '⏸ إيقاف' : '▶ تشغيل';
+    }
+
+    function toggleVarPlay() {
+      state.varPlaying = !state.varPlaying;
+      updateVarPlayBtn();
+    }
+
+    function varStep(delta) {
+      state.varPlaying = false;
+      updateVarPlayBtn();
+      if (state.varFrames.length === 0) return;
+      state.varFrameIdx = Math.max(0, Math.min(state.varFrames.length - 1, Math.floor(state.varFrameIdx) + delta));
+    }
+
+    function setVarSpeed(spd) {
+      state.varSpeed = spd;
+      document.getElementById('var-speed-badge').textContent = `${spd}x`;
+      document.querySelectorAll('.var-spd').forEach(b => {
+        const active = parseFloat(b.textContent) === spd;
+        b.className = `var-spd px-2 py-1 rounded-lg text-xs font-bold ${active ? 'bg-amber-500 text-slate-950' : 'hover:bg-white/10'}`;
+      });
+    }
+
+    function cycleVarZoom() {
+      const levels = [1, 1.5, 2, 2.5, 3];
+      const next = levels[(levels.indexOf(state.varZoom) + 1) % levels.length];
+      state.varZoom = next;
+      document.getElementById('var-zoom-badge').textContent = `${next.toFixed(1)}x`;
+    }
+
+    function toggleOffsideLines() {
+      state.offsideLinesActive = !state.offsideLinesActive;
+      if (state.offsideLinesActive) state.varDrawActive = false;
+      document.getElementById('btn-offside-tool').classList.toggle('bg-amber-500', state.offsideLinesActive);
+      document.getElementById('btn-offside-tool').classList.toggle('text-slate-950', state.offsideLinesActive);
+      document.getElementById('btn-attack-dir').classList.toggle('hidden', !state.offsideLinesActive);
+      document.getElementById('btn-var-draw').classList.remove('bg-amber-500', 'text-slate-950');
+      updateOffsideVerdict();
+    }
+
+    function toggleAttackDir() {
+      state.attackDir = state.attackDir === 'left' ? 'right' : 'left';
+      document.getElementById('btn-attack-dir').textContent = state.attackDir === 'left' ? '⬅️ اتجاه الهجوم' : '➡️ اتجاه الهجوم';
+      updateOffsideVerdict();
+    }
+
+    function toggleVarDraw() {
+      state.varDrawActive = !state.varDrawActive;
+      if (state.varDrawActive) state.offsideLinesActive = false;
+      document.getElementById('btn-var-draw').classList.toggle('bg-amber-500', state.varDrawActive);
+      document.getElementById('btn-var-draw').classList.toggle('text-slate-950', state.varDrawActive);
+      document.getElementById('btn-offside-tool').classList.remove('bg-amber-500', 'text-slate-950');
+      document.getElementById('btn-attack-dir').classList.add('hidden');
+      updateOffsideVerdict();
+    }
+
+    function clearVarDrawings() {
+      state.varDrawPaths = [];
+    }
+
+    function broadcastVarReplay() {
+      closeVarRoom();
+      if (state.varFrames.length > 0) {
+        state.replayFrames = state.varFrames.slice(Math.max(0, Math.floor(state.varFrameIdx) - 45), Math.min(state.varFrames.length, Math.floor(state.varFrameIdx) + 60));
+        if (state.replayFrames.length < 5) state.replayFrames = state.varFrames.slice(-90);
+        state.replayIdx = 0;
+        state.isReplaying = true;
+        showToast('جاري بث الإعادة من نقطة الفار');
+      }
+    }
+
+    document.getElementById('var-scrubber').addEventListener('input', e => {
+      state.varPlaying = false;
+      updateVarPlayBtn();
+      state.varFrameIdx = parseInt(e.target.value, 10) || 0;
+    });
+
+    document.getElementById('var-brightness').addEventListener('input', e => {
+      state.varBrightness = parseInt(e.target.value, 10) || 100;
+    });
+
+    varCanvas.addEventListener('pointerdown', e => {
+      const rect = varCanvas.getBoundingClientRect();
+      const xNorm = Math.max(0.02, Math.min(0.98, (e.clientX - rect.left) / rect.width));
+      const yNorm = Math.max(0.02, Math.min(0.98, (e.clientY - rect.top) / rect.height));
+      if (state.varDrawActive) {
+        state.varIsDrawing = true;
+        state.varDrawPaths.push([{ x: xNorm, y: yNorm }]);
+      } else if (state.offsideLinesActive) {
+        state.draggingLine = Math.abs(xNorm - state.offsideRedX) < Math.abs(xNorm - state.offsideBlueX) ? 'red' : 'blue';
+      }
+    });
+    varCanvas.addEventListener('pointermove', e => {
+      const rect = varCanvas.getBoundingClientRect();
+      const xNorm = Math.max(0.02, Math.min(0.98, (e.clientX - rect.left) / rect.width));
+      const yNorm = Math.max(0.02, Math.min(0.98, (e.clientY - rect.top) / rect.height));
+      if (state.varIsDrawing && state.varDrawActive) {
+        const cur = state.varDrawPaths[state.varDrawPaths.length - 1];
+        if (cur) cur.push({ x: xNorm, y: yNorm });
+      } else if (state.draggingLine) {
+        if (state.draggingLine === 'red') state.offsideRedX = xNorm;
+        else state.offsideBlueX = xNorm;
+      }
+    });
+    window.addEventListener('pointerup', () => {
+      state.draggingLine = null;
+      state.varIsDrawing = false;
+    });
+
+    // ===================== CAMERA & MIC PERMISSION REQUEST =====================
+    async function requestCameraAndMic(silentOnFail = false) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (!silentOnFail) showToast('المتصفح لا يدعم الوصول للكاميرا');
+        return;
+      }
+      try {
+        if (state.camStream) {
+          state.camStream.getTracks().forEach(t => t.stop());
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: true
+        });
+        state.camStream = stream;
+        stream.getAudioTracks().forEach(t => { t.enabled = state.micEnabled; });
+        hiddenVideo.muted = true; // mute live preview to prevent mic speaker echo
+        hiddenVideo.srcObject = stream;
+        await hiddenVideo.play();
+        state.sourceMode = 'camera';
+        document.getElementById('perm-banner').classList.add('hidden');
+        document.getElementById('source-badge').innerHTML = `<span class="w-2 h-2 rounded-full bg-red-500 rec-dot"></span><span>كاميرا (${state.facingMode === 'environment' ? 'خلفية' : 'أمامية'})</span>`;
+        showToast('تم تفعيل الكاميرا والميكروفون بنجاح');
+      } catch (err) {
+        document.getElementById('perm-banner').classList.remove('hidden');
+        if (!silentOnFail) showToast('يرجى السماح بإذن الكاميرا والميكروفون من المتصفح');
+      }
+    }
+
+    document.getElementById('btn-cam').addEventListener('click', () => requestCameraAndMic(false));
+
+    document.getElementById('btn-flip-cam').addEventListener('click', () => {
+      state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+      if (state.sourceMode === 'camera') requestCameraAndMic(false);
+      else showToast(`تم تحديد الكاميرا ${state.facingMode === 'environment' ? 'الخلفية' : 'الأمامية'}`);
+    });
+
+    document.getElementById('btn-torch').addEventListener('click', async () => {
+      if (!state.camStream) { showToast('شغّل الكاميرا أولاً لتفعيل الفلاش'); return; }
+      const track = state.camStream.getVideoTracks()[0];
+      try {
+        state.torchOn = !state.torchOn;
+        await track.applyConstraints({ advanced: [{ torch: state.torchOn }] });
+        document.getElementById('btn-torch').classList.toggle('bg-amber-500', state.torchOn);
+        document.getElementById('btn-torch').classList.toggle('text-slate-950', state.torchOn);
+      } catch (e) {
+        state.torchOn = false;
+        showToast('الفلاش غير مدعوم على هذه العدسة/المتصفح');
+      }
+    });
+
+    document.getElementById('btn-mic').addEventListener('click', () => {
+      state.micEnabled = !state.micEnabled;
+      const btn = document.getElementById('btn-mic');
+      btn.className = state.micEnabled
+        ? 'p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-500 border border-emerald-500/30 flex items-center gap-1 shrink-0'
+        : 'p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs font-bold bg-red-500/20 text-red-500 border border-red-500/30 flex items-center gap-1 shrink-0';
+      if (state.camStream) {
+        state.camStream.getAudioTracks().forEach(t => { t.enabled = state.micEnabled; });
+      }
+      if (state.sourceMode === 'video') {
+        hiddenVideo.muted = !state.micEnabled;
+      }
+      showToast(state.micEnabled ? 'تم تفعيل الصوت' : 'تم كتم الصوت');
+    });
+
+    document.getElementById('cam-zoom').addEventListener('input', e => {
+      state.camZoom = parseFloat(e.target.value) || 1;
+      document.getElementById('cam-zoom-label').textContent = `${state.camZoom.toFixed(1)}x`;
+    });
+
+    document.getElementById('video-upload').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (state.camStream) {
+        state.camStream.getTracks().forEach(t => t.stop());
+        state.camStream = null;
+      }
+      hiddenVideo.srcObject = null;
+      const objUrl = URL.createObjectURL(file);
+      hiddenVideo.src = objUrl;
+      hiddenVideo.loop = true;
+      hiddenVideo.volume = 1.0;
+      hiddenVideo.muted = !state.micEnabled;
+      hiddenVideo.load();
+      hiddenVideo.onloadeddata = () => {
+        state.sourceMode = 'video';
+        hiddenVideo.play().catch(() => {
+          // Android WebView fallback if unmuted autoplay is blocked
+          hiddenVideo.muted = true;
+          hiddenVideo.play().catch(() => {});
+          showToast('اضغط أيقونة الميكروفون/الصوت في الأعلى لتشغيل صوت الفيديو');
+        });
+        document.getElementById('source-badge').innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-400"></span><span>فيديو محلي</span>`;
+        showToast('تم تشغيل الفيديو المحلي على الاستوديو');
+      };
+      hiddenVideo.onerror = () => {
+        showToast('تعذر قراءة هذا الفيديو — جرّب صيغة MP4 قياسية (H.264)');
+      };
+    });
+
+    let lastRecordedBlob = null;
+    let lastRecordedFilename = 'SportCam_TV.webm';
+
+    function closeRecModal() {
+      const m = document.getElementById('rec-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      document.getElementById('rec-preview-video').pause();
+    }
+
+    async function saveForAndroid() {
+      if (!lastRecordedBlob) return;
+      try {
+        const file = new File([lastRecordedBlob], lastRecordedFilename, { type: lastRecordedBlob.type });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'SportCam Video' });
+          return;
+        }
+      } catch (e) {}
+      // Fallback: DataURL download for Android WebView (avoids blob: failure)
+      const a = document.getElementById('btn-rec-android-dl');
+      if (a.href && a.href.startsWith('data:')) {
+        a.click();
+      } else {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          a.href = reader.result;
+          a.download = lastRecordedFilename;
+          a.click();
+        };
+        reader.readAsDataURL(lastRecordedBlob);
+      }
+    }
+
+    document.getElementById('btn-record').addEventListener('click', () => {
+      if (!state.isRecording) {
+        try {
+          const canvasStream = canvas.captureStream(30);
+          if (state.sourceMode === 'camera' && state.camStream && state.micEnabled) {
+            state.camStream.getAudioTracks().forEach(t => canvasStream.addTrack(t));
+          } else if (state.sourceMode === 'video' && state.micEnabled) {
+            try {
+              const vStream = hiddenVideo.captureStream ? hiddenVideo.captureStream() : (hiddenVideo.mozCaptureStream ? hiddenVideo.mozCaptureStream() : null);
+              if (vStream) vStream.getAudioTracks().forEach(t => canvasStream.addTrack(t));
+            } catch (err) {}
+          }
+          const pref = document.getElementById('rec-codec-select').value;
+          const mp4List = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4'];
+          const webmList = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp8', 'video/webm'];
+          const candidates = pref === 'mp4' ? [...mp4List, ...webmList]
+            : pref === 'webm' ? [...webmList, ...mp4List]
+            : [...mp4List, ...webmList];
+          const mime = candidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+          const mr = mime ? new MediaRecorder(canvasStream, { mimeType: mime }) : new MediaRecorder(canvasStream);
+          const actualMime = mr.mimeType || mime || 'video/webm';
+          state.recordedChunks = [];
+          mr.ondataavailable = e => { if (e.data && e.data.size > 0) state.recordedChunks.push(e.data); };
+          mr.onstop = () => {
+            const blob = new Blob(state.recordedChunks, { type: actualMime });
+            lastRecordedBlob = blob;
+            const ext = actualMime.includes('mp4') ? 'mp4' : 'webm';
+            lastRecordedFilename = `SportCam_TV_${Date.now()}.${ext}`;
+            const blobUrl = URL.createObjectURL(blob);
+
+            const prev = document.getElementById('rec-preview-video');
+            prev.src = blobUrl;
+            document.getElementById('rec-format-info').textContent = `الصيغة المسجلة: ${ext.toUpperCase()} (${(blob.size / (1024*1024)).toFixed(2)} MB) — إذا لم يفتحه مشغل سامسونج الافتراضي استخدم تطبيق VLC أو Google Photos`;
+
+            // Option 1: PC Direct Blob Download
+            const pcBtn = document.getElementById('btn-rec-pc');
+            pcBtn.href = blobUrl;
+            pcBtn.download = lastRecordedFilename;
+
+            // Option 2: Android DataURL preparation
+            const andBtn = document.getElementById('btn-rec-android-dl');
+            andBtn.download = lastRecordedFilename;
+            if (blob.size < 25 * 1024 * 1024) {
+              const reader = new FileReader();
+              reader.onloadend = () => { andBtn.href = reader.result; };
+              reader.readAsDataURL(blob);
+            } else {
+              andBtn.href = blobUrl;
+            }
+
+            const m = document.getElementById('rec-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            showToast('اكتمل التسجيل — يمكنك المعاينة والحفظ الآن', 'rec');
+          };
+          mr.start(1000);
+          state.mediaRecorder = mr;
+          state.isRecording = true;
+          state.recSeconds = 0;
+          document.getElementById('rec-label').textContent = 'إيقاف';
+          document.getElementById('rec-indicator').classList.add('rec-dot');
+          document.getElementById('rec-timer-badge').classList.remove('hidden');
+          document.getElementById('rec-timer-badge').classList.add('flex');
+          showToast('بدأ التسجيل الاحترافي الآن', 'rec');
+        } catch (err) {
+          showToast('التسجيل غير مدعوم في هذا المتصفح');
+        }
+      } else {
+        if (state.mediaRecorder) state.mediaRecorder.stop();
+        state.isRecording = false;
+        document.getElementById('rec-label').textContent = 'تسجيل';
+        document.getElementById('rec-indicator').classList.remove('rec-dot');
+        document.getElementById('rec-timer-badge').classList.add('hidden');
+        document.getElementById('rec-timer-badge').classList.remove('flex');
+      }
+    });
+
+    // ===================== SIDEBAR TABS & INPUTS =====================
+    document.querySelectorAll('.side-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.stab;
+        document.querySelectorAll('.side-tab').forEach(b => {
+          const active = b.dataset.stab === t;
+          b.className = `side-tab py-3 border-b-2 transition-colors flex items-center justify-center gap-1 ${
+            active ? 'border-[#1356C9] text-blue-400 bg-white dark:bg-studio-900' : 'border-transparent text-slate-500'
+          }`;
+        });
+        document.getElementById('stab-var').classList.toggle('hidden', t !== 'var');
+        document.getElementById('stab-tv').classList.toggle('hidden', t !== 'tv');
+        document.getElementById('stab-setup').classList.toggle('hidden', t !== 'setup');
+        document.getElementById('stab-clips').classList.toggle('hidden', t !== 'clips');
+      });
+    });
+
+    document.querySelector('.side-tab[data-stab="var"]').click();
+
+    document.getElementById('sport-select').addEventListener('change', e => {
+      state.sport = e.target.value;
+      state.periodIndex = 0;
+      document.getElementById('ctrl-period').textContent = (PERIODS[state.sport] || ['الشوط 1'])[0];
+    });
+
+    document.getElementById('sb-style').addEventListener('change', e => { state.sbStyle = e.target.value; });
+    document.getElementById('chk-watermark').addEventListener('change', e => { state.showWatermark = e.target.checked; });
+    document.getElementById('chk-live-bug').addEventListener('change', e => { state.showLiveBug = e.target.checked; });
+    document.getElementById('chk-sfx').addEventListener('change', e => { state.sfxEnabled = e.target.checked; });
+    document.getElementById('inp-ticker-text').addEventListener('input', e => { state.tickerText = e.target.value; });
+    document.getElementById('inp-channel-name').addEventListener('input', e => { state.channelName = e.target.value; });
+    document.getElementById('inp-poss').addEventListener('input', e => { state.possessionHome = parseInt(e.target.value, 10) || 50; });
+    document.getElementById('inp-weather-cond').addEventListener('change', e => { state.weatherCond = e.target.value; });
+    document.getElementById('inp-weather-temp').addEventListener('input', e => { state.weatherTemp = e.target.value; });
+    document.getElementById('inp-home-rank').addEventListener('input', e => { state.homeRank = e.target.value; });
+    document.getElementById('inp-away-rank').addEventListener('input', e => { state.awayRank = e.target.value; });
+
+    document.getElementById('inp-home-name').addEventListener('input', e => {
+      state.homeName = e.target.value;
+      document.getElementById('ctrl-home-name').textContent = state.homeName || 'المستضيف';
+    });
+    document.getElementById('inp-away-name').addEventListener('input', e => {
+      state.awayName = e.target.value;
+      document.getElementById('ctrl-away-name').textContent = state.awayName || 'الضيف';
+    });
+    document.getElementById('inp-home-short').addEventListener('input', e => { state.homeShort = e.target.value.toUpperCase(); });
+    document.getElementById('inp-away-short').addEventListener('input', e => { state.awayShort = e.target.value.toUpperCase(); });
+    document.getElementById('inp-home-color').addEventListener('input', e => {
+      state.homeColor = e.target.value;
+      document.getElementById('ctrl-home-dot').style.background = state.homeColor;
+    });
+    document.getElementById('inp-away-color').addEventListener('input', e => {
+      state.awayColor = e.target.value;
+      document.getElementById('ctrl-away-dot').style.background = state.awayColor;
+    });
+    document.getElementById('inp-tournament').addEventListener('input', e => { state.tournament = e.target.value; });
+
+    document.getElementById('theme-btn').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+    });
+
+    window.addEventListener('load', () => {
+      document.getElementById('ctrl-home-name').textContent = state.homeName;
+      document.getElementById('ctrl-away-name').textContent = state.awayName;
+      document.getElementById('ctrl-home-score').textContent = state.homeScore;
+      document.getElementById('ctrl-away-score').textContent = state.awayScore;
+      document.getElementById('ctrl-clock').textContent = formatClock(state.clockSeconds);
+      if (window.lucide) lucide.createIcons();
+      renderBroadcastLoop();
+      try {
+        const u = localStorage.getItem('sportcam_fb_url');
+        const r = localStorage.getItem('sportcam_fb_room');
+        if (u) { document.getElementById('inp-fb-url').value = u; state.fbUrl = u; }
+        if (r) { document.getElementById('inp-fb-room').value = r; state.fbRoom = r; }
+      } catch (e) {}
+      requestCameraAndMic(true);
+    });
+  </script>
+</body>
+</html>
